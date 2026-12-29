@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+env/
+.python-version
+
+# Ferramentas
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Ambiente e editores
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Artefatos locais de desenvolvimento e design
+.impeccable/
+.playwright-mcp/
+*.log

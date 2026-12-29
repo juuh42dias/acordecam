@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="AcordeCam: aponte a câmera para o braço do violão ou da guitarra, veja o acorde reconhecido e receba a tablatura.">
+  <meta name="theme-color" content="#F2E8D5">
+  <title>AcordeCam — da câmera para a tablatura</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/static/fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/static/fonts/public-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Pular para o conteúdo</a>
+
+  <!-- Biblioteca de ícones desenhada para o projeto (traço 1,8, sem preenchimento) -->
+  <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8.5h3l1.4-2h7.2L17 8.5h3a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13.5" r="3.2"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8.5 5.6 18.2 12 8.5 18.4Z"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.5 11a8 8 0 0 0-14.2-4L4 8.6"/><path d="M4 4v4.6h4.6"/><path d="M4.5 13a8 8 0 0 0 14.2 4l1.3-1.6"/><path d="M20 20v-4.6h-4.6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.6 4.4 4.4L19 7.4"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="1.6"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 6 4.4 10.6 9 15.2"/><path d="M4.4 10.6h9.8a5.4 5.4 0 0 1 0 10.8h-2.4"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5v-2a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11"/><path d="m7.6 10.8 4.4 4.4 4.4-4.4"/><path d="M5 19.5h14"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7.5h15"/><path d="M9.5 7.5v-2h5v2"/><path d="m6.5 7.5.8 11a1.5 1.5 0 0 0 1.5 1.4h6.4a1.5 1.5 0 0 0 1.5-1.4l.8-11"/><path d="M10 11v5.5M14 11v5.5"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.8 2.1c-.9.6-1.4 1.1-1.4 2.2"/><circle cx="12" cy="16.9" r=".95" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m7 9.8 5 5 5-5"/></symbol>
+    <symbol id="i-video" viewBox="0 0 24 24"><rect x="3.5" y="7" width="12" height="10" rx="2"/><path d="m15.5 11 5-3v8l-5-3Z"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h13"/><path d="m13 6.5 5.5 5.5L13 17.5"/></symbol>
+  </svg>
+
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="AcordeCam, página inicial">
+      <span class="brand__mark" aria-hidden="true">
+        <svg viewBox="0 0 64 64">
+          <rect x="2" y="2" width="60" height="60" rx="15" fill="#17130F"/>
+          <path d="M11 19h42M11 26.2h42M11 33.4h42M11 40.6h42M11 47.8h42" stroke="#FCF6E9" stroke-width="2.3" stroke-linecap="round" opacity=".92"/>
+          <circle cx="41" cy="33.4" r="13.2" fill="#FF4F6E" stroke="#17130F" stroke-width="3.2"/>
+          <circle cx="41" cy="33.4" r="5.6" fill="#17130F"/>
+          <circle cx="43.1" cy="30.9" r="1.8" fill="#FCF6E9"/>
+        </svg>
+      </span>
+      <span class="brand__text">
+        <span class="brand__name">AcordeCam</span>
+        <span class="brand__tag">da câmera para a tablatura</span>
+      </span>
+    </a>
+
+    <div class="topbar__tools">
+      <label class="tool-select" id="camera-select-wrap" hidden>
+        <span class="tool-select__label">Câmera</span>
+        <span class="select-shell select-shell--with-icon">
+          <svg class="icon select-shell__lead" aria-hidden="true"><use href="#i-video"/></svg>
+          <select id="camera-select" aria-label="Escolher câmera"></select>
+          <svg class="icon select-shell__chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+        </span>
+      </label>
+      <label class="tool-select">
+        <span class="tool-select__label">Afinação</span>
+        <span class="select-shell">
+          <select id="tuning-select" aria-label="Afinação"></select>
+          <svg class="icon select-shell__chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
+        </span>
+      </label>
+      <button type="button" class="btn btn--ghost btn--help" id="help-open" aria-haspopup="dialog">
+        <svg class="icon" aria-hidden="true"><use href="#i-help"/></svg>
+        <span>Como usar</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="workspace" id="main">
+    <section class="stage-panel panel" aria-labelledby="stage-title">
+      <header class="panel-head">
+        <h1 class="panel-title" id="stage-title">Leitura ao vivo</h1>
+        <span class="status-chip" id="stage-status" data-state="idle">
+          <span class="status-chip__dot" aria-hidden="true"></span>
+          <span id="stage-status-text">Câmera desligada</span>
+        </span>
+      </header>
+
+      <div class="stage" id="stage" data-mode="idle">
+        <video id="camera" class="stage__video" playsinline muted hidden></video>
+        <canvas id="demo-canvas" class="stage__demo" width="1280" height="800" hidden aria-hidden="true"></canvas>
+        <canvas id="overlay" class="stage__overlay" aria-hidden="true"></canvas>
+
+        <div class="stage__empty" id="stage-empty">
+          <div class="empty-copy">
+            <h2 class="empty-title">
+              <span>Aponte a câmera.</span>
+              <span>Toque.</span>
+              <span class="empty-title__mark">A tablatura se escreve.</span>
+            </h2>
+            <p class="empty-text">O AcordeCam lê a sua mão no braço do violão ou da guitarra, reconhece o acorde e imprime cada mudança na tablatura — sem microfone, sem nuvem.</p>
+            <ol class="empty-steps" aria-label="Três passos">
+              <li><span class="empty-steps__num">1</span>Posicione a câmera sobre o braço</li>
+              <li><span class="empty-steps__num">2</span>Calibre quatro pontos</li>
+              <li><span class="empty-steps__num">3</span>Toque e segure cada acorde</li>
+            </ol>
+            <div class="empty-actions">
+              <button type="button" class="btn btn--accent btn--lg" id="btn-start-camera">
+                <svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>
+                <span>Ligar câmera</span>
+              </button>
+              <button type="button" class="btn btn--outline-light btn--lg" id="btn-start-demo">
+                <svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>
+                <span>Ver demonstração</span>
+              </button>
+            </div>
+            <p class="empty-privacy">
+              <svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg>
+              <span>Processamento 100% local. A câmera não sai deste computador.</span>
+            </p>
+          </div>
+          <svg class="empty-art" viewBox="0 0 460 460" aria-hidden="true">
+            <g class="empty-art__brackets" fill="none" stroke="#F7B733" stroke-width="5" stroke-linecap="round">
+              <path d="M24 84V24h60"/><path d="M376 24h60v60"/><path d="M436 376v60h-60"/><path d="M84 436H24v-60"/>
+            </g>
+            <g transform="rotate(-24 230 230)">
+              <rect x="-120" y="178" width="700" height="172" rx="8" fill="#9E5A34" stroke="#17130F" stroke-width="4"/>
+              <path d="M-120 186h700" stroke="#FCF6E9" stroke-width="2" opacity=".22"/>
+              <path d="M-120 342h700" stroke="#17130F" stroke-width="10" opacity=".28"/>
+              <g stroke="#FCF6E9" stroke-width="2.4" opacity=".86">
+                <path d="M62 178v172"/><path d="M146 178v172"/><path d="M218 178v172"/><path d="M280 178v172"/><path d="M334 178v172"/><path d="M381 178v172"/><path d="M422 178v172"/><path d="M458 178v172"/>
+              </g>
+              <g stroke="#FCF6E9" stroke-linecap="round">
+                <path d="M-120 198h700" stroke-width="4.4"/>
+                <path d="M-120 223h700" stroke-width="3.6"/>
+                <path d="M-120 248h700" stroke-width="3"/>
+                <path d="M-120 273h700" stroke-width="2.5"/>
+                <path d="M-120 298h700" stroke-width="2"/>
+                <path d="M-120 323h700" stroke-width="1.5"/>
+              </g>
+              <g fill="#FF4F6E">
+                <circle cx="108" cy="258" r="11"/><circle cx="370" cy="236" r="11"/><circle cx="438" cy="270" r="11"/>
+              </g>
+              <g fill="#F7B733">
+                <circle cx="186" cy="238" r="8"/><circle cx="306" cy="272" r="8"/>
+              </g>
+              <rect x="236" y="212" width="34" height="64" rx="17" fill="#17130F" opacity=".82"/>
+              <rect x="246" y="222" width="14" height="44" rx="7" fill="#FCF6E9"/>
+            </g>
+            <g transform="translate(304 292) rotate(7)">
+              <rect x="0" y="0" width="128" height="128" rx="20" fill="#FF4F6E" stroke="#17130F" stroke-width="4"/>
+              <rect x="7" y="7" width="128" height="128" rx="20" fill="none" stroke="#FCF6E9" stroke-width="2" opacity=".55"/>
+              <text x="64" y="86" text-anchor="middle" font-family="'Bricolage Grotesque', sans-serif" font-weight="800" font-size="60" letter-spacing="-3" fill="#17130F">Am</text>
+            </g>
+            <g transform="translate(44 322) rotate(-5)">
+              <rect x="0" y="0" width="152" height="42" rx="6" fill="#17130F"/>
+              <text x="76" y="27" text-anchor="middle" font-family="'DM Mono', monospace" font-weight="500" font-size="15" letter-spacing="1" fill="#FCF6E9">C · G · Am · F</text>
+            </g>
+          </svg>
+        </div>
+
+        <div class="stage__loading" id="stage-loading" hidden role="status">
+          <span class="loader" aria-hidden="true"></span>
+          <p id="loading-text">Abrindo a câmera…</p>
+          <small>Se o navegador pedir permissão, escolha “Permitir”.</small>
+        </div>
+
+        <div class="stage__error" id="stage-error" hidden role="alert">
+          <div class="stage__error-card">
+            <svg class="icon stage__error-icon" aria-hidden="true"><use href="#i-camera"/></svg>
+            <h2 id="error-title">Não foi possível abrir a câmera</h2>
+            <p id="error-message">Confira a permissão do navegador e tente novamente.</p>
+            <div class="stage__error-actions">
+              <button type="button" class="btn btn--accent" id="btn-retry-camera">Tentar novamente</button>
+              <button type="button" class="btn btn--outline-light" id="btn-error-demo">Ver demonstração</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-chip hud-chip--live" id="hud-live" hidden><span class="live-dot" aria-hidden="true"></span>Câmera 01</div>
+        <div class="hud-chip hud-chip--demo" id="hud-demo" hidden>Demonstração sintética</div>
+        <div class="hud-chip hud-chip--mono" id="hud-latency" hidden>— ms</div>
+        <div class="hud-chip hud-chip--mono" id="hud-demo-step" hidden>1 / 7</div>
+
+        <div class="calibration-layer" id="calibration-layer" hidden>
+          <button type="button" class="calib-handle calib-handle--high calib-handle--left" data-point="nut_high" aria-label="Ponto da pestana na 1ª corda. Use as setas para ajustar.">
+            <span class="calib-handle__dot" aria-hidden="true"></span>
+            <span class="calib-handle__tag" aria-hidden="true">Pestana · 1ª</span>
+          </button>
+          <button type="button" class="calib-handle calib-handle--low calib-handle--left" data-point="nut_low" aria-label="Ponto da pestana na 6ª corda. Use as setas para ajustar.">
+            <span class="calib-handle__dot" aria-hidden="true"></span>
+            <span class="calib-handle__tag" aria-hidden="true">Pestana · 6ª</span>
+          </button>
+          <button type="button" class="calib-handle calib-handle--high calib-handle--right" data-point="twelfth_high" aria-label="Ponto da 12ª casa na 1ª corda. Use as setas para ajustar.">
+            <span class="calib-handle__dot" aria-hidden="true"></span>
+            <span class="calib-handle__tag" aria-hidden="true">12ª casa · 1ª</span>
+          </button>
+          <button type="button" class="calib-handle calib-handle--low calib-handle--right" data-point="twelfth_low" aria-label="Ponto da 12ª casa na 6ª corda. Use as setas para ajustar.">
+            <span class="calib-handle__dot" aria-hidden="true"></span>
+            <span class="calib-handle__tag" aria-hidden="true">12ª casa · 6ª</span>
+          </button>
+          <p class="calib-hint" id="calib-hint">Arraste os pontos até a <strong>pestana</strong> (à esquerda) e a <strong>12ª casa</strong> (à direita), nas cordas 6ª e 1ª.</p>
+        </div>
+      </div>
+
+      <footer class="stage-foot">
+        <div class="finger-readout" id="finger-readout">
+          <span class="finger-readout__empty">Os dedos reconhecidos no braço aparecem aqui.</span>
+        </div>
+        <div class="stage-actions" id="stage-actions">
+          <button type="button" class="btn btn--ghost btn--sm" id="btn-cancel-calibration" hidden>
+            <svg class="icon" aria-hidden="true"><use href="#i-x"/></svg><span>Cancelar</span>
+          </button>
+          <button type="button" class="btn btn--primary btn--sm" id="btn-confirm-calibration" hidden>
+            <svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Usar estes pontos</span>
+          </button>
+          <button type="button" class="btn btn--secondary btn--sm" id="btn-recalibrate" hidden>
+            <svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span>Recalibrar</span>
+          </button>
+          <button type="button" class="btn btn--ghost btn--sm" id="btn-stop-camera" hidden>
+            <svg class="icon" aria-hidden="true"><use href="#i-stop"/></svg><span>Parar câmera</span>
+          </button>
+          <button type="button" class="btn btn--secondary btn--sm" id="btn-exit-demo" hidden>
+            <svg class="icon" aria-hidden="true"><use href="#i-x"/></svg><span>Sair da demonstração</span>
+          </button>
+        </div>
+      </footer>
+    </section>
+
+    <div class="right-stack">
+      <section class="chord-panel" id="chord-panel" data-state="idle" aria-labelledby="chord-heading">
+        <header class="chord-head">
+          <h2 class="chord-head__title" id="chord-heading">Acorde agora</h2>
+          <div class="conf" id="conf-wrap" data-empty="true">
+            <div class="conf__top">
+              <span class="conf__label">Confiança</span>
+              <b class="conf__value" id="conf-value">—</b>
+            </div>
+            <div class="conf__bar" id="conf-bar" role="progressbar" aria-label="Confiança do reconhecimento" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <span id="conf-bar-fill"></span>
+            </div>
+          </div>
+        </header>
+        <div class="chord-body">
+          <div class="chord-readout">
+            <div class="chord-stamp" id="chord-stamp" aria-hidden="true">
+              <span class="chord-stamp__ghost" id="chord-ghost">?</span>
+              <span class="chord-stamp__ink" id="chord-ink">?</span>
+            </div>
+            <p class="chord-full" id="chord-full">Nenhum acorde ainda</p>
+            <p class="chord-hint" id="chord-hint">Ligue a câmera ou veja a demonstração para começar.</p>
+          </div>
+          <div class="chord-diagram-wrap">
+            <svg class="chord-diagram" id="chord-diagram" viewBox="0 0 132 160" role="img" aria-label="Diagrama de acorde vazio"></svg>
+          </div>
+        </div>
+        <footer class="chord-foot">
+          <span class="sense" id="sense-status" data-state="idle">
+            <i class="sense__dot" aria-hidden="true"></i>
+            <span id="sense-text">Câmera desligada</span>
+          </span>
+          <button type="button" class="btn btn--on-teal btn--sm" id="btn-undo" disabled>
+            <svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg><span>Desfazer</span>
+          </button>
+        </footer>
+      </section>
+
+      <section class="tab-panel panel" aria-labelledby="tab-heading">
+        <header class="tab-head">
+          <div class="tab-head__title">
+            <h2 class="panel-title" id="tab-heading">Tablatura da sessão</h2>
+            <span class="badge badge--demo" id="tab-demo-badge" hidden>Demonstração</span>
+          </div>
+          <div class="tab-actions">
+            <button type="button" class="btn btn--chip" id="btn-copy" disabled title="Copiar a tablatura em texto ASCII">
+              <svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span>Copiar ASCII</span>
+            </button>
+            <button type="button" class="btn btn--chip" id="btn-download" disabled title="Baixar a tablatura em .txt">
+              <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span>Baixar .txt</span>
+            </button>
+            <button type="button" class="btn btn--chip btn--chip-danger" id="btn-clear" disabled title="Limpar a sessão">
+              <svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg><span>Limpar</span>
+            </button>
+          </div>
+        </header>
+        <div class="tab-meta">
+          <span class="tab-meta__item" id="tab-tuning">Padrão · E A D G B E</span>
+          <span class="tab-meta__sep" aria-hidden="true">/</span>
+          <span class="tab-meta__item" id="tab-count">0 acordes</span>
+          <span class="tab-meta__sep" aria-hidden="true">/</span>
+          <span class="tab-meta__item" id="tab-source">Câmera</span>
+        </div>
+        <div class="tab-sheet" id="tab-sheet" tabindex="0" aria-label="Folha de tablatura da sessão">
+          <div class="tab-empty" id="tab-empty">
+            <svg class="tab-empty__art" viewBox="0 0 220 118" aria-hidden="true">
+              <g fill="none" stroke="#17130F" stroke-width="1.6">
+                <path d="M26 34h174M26 48h174M26 62h174M26 76h174M26 90h174M26 104h174"/>
+              </g>
+              <g fill="#F2E8D5">
+                <rect x="70" y="27" width="22" height="14" rx="3"/><rect x="140" y="55" width="22" height="14" rx="3"/><rect x="106" y="83" width="14" height="14" rx="3"/>
+              </g>
+              <g font-family="'DM Mono', monospace" font-size="13" font-weight="500" fill="#17130F" text-anchor="middle">
+                <text x="81" y="39">3</text><text x="151" y="67">2</text><text x="113" y="95">0</text>
+              </g>
+              <g fill="none" stroke="#0A625B" stroke-width="2.4">
+                <path d="M26 20v96M194 20v96"/><path d="M26 24h168" stroke="#FF4F6E" stroke-width="5" stroke-linecap="round"/>
+              </g>
+            </svg>
+            <p class="tab-empty__title">A tablatura começa aqui.</p>
+            <p class="tab-empty__text">Cada acorde segurado vira uma coluna de seis cordas. Toque um acorde e mantenha a posição por um instante.</p>
+          </div>
+          <svg class="tab-svg" id="tab-svg" role="img" aria-label="Tablatura da sessão vazia" hidden></svg>
+        </div>
+        <footer class="tab-foot">
+          <span><b>0</b> corda solta</span>
+          <span><b>x</b> corda abafada</span>
+          <span>Sem marcação de ritmo</span>
+          <span class="tab-foot__hint" id="tab-scroll-hint" hidden>Role para ver mais <span aria-hidden="true">↓</span></span>
+        </footer>
+      </section>
+    </div>
+  </main>
+
+  <dialog class="help-dialog" id="help-dialog" aria-labelledby="help-title">
+    <div class="help-dialog__inner">
+      <header class="help-dialog__head">
+        <div>
+          <h2 id="help-title">Como usar o AcordeCam</h2>
+          <p>Uma câmera, quatro pontos e a sua mão no braço.</p>
+        </div>
+        <button type="button" class="icon-btn" id="help-close" aria-label="Fechar ajuda">
+          <svg class="icon" aria-hidden="true"><use href="#i-x"/></svg>
+        </button>
+      </header>
+      <div class="help-dialog__body">
+        <section>
+          <h3>1. Monte a cena</h3>
+          <p>Apoie ou prenda a câmera olhando o braço de cima para baixo. Deixe a pestana e a 12ª casa visíveis, com luz vindo de cima ou da frente. Evite contraluz e mangas cobrindo os dedos.</p>
+        </section>
+        <section>
+          <h3>2. Calibre o braço</h3>
+          <p>Arraste os quatro pontos até as interseções das cordas 6ª e 1ª com a pestana e com o traste da 12ª casa. Os dois pontos da esquerda são a pestana; os da direita, a 12ª casa. Toque em <strong>Usar estes pontos</strong>.</p>
+        </section>
+        <section>
+          <h3>3. Toque e segure</h3>
+          <p>Forme o acorde e mantenha a posição por cerca de meio segundo. O nome aparece em <em>Acorde agora</em> e a coluna entra na tablatura. Para registrar o mesmo acorde outra vez, tire a mão do braço por cerca de um segundo e forme-o de novo.</p>
+        </section>
+        <section>
+          <h3>O que ele reconhece</h3>
+          <p>Maiores, menores, sétima, menores com sétima, sétima maior, sexta, suspensos (2 e 4) e nona adicionada — em formas abertas e pestanas de Mi e Lá nas 12 primeiras casas. Funciona com afinação padrão, meio tom abaixo e um tom abaixo.</p>
+        </section>
+        <section>
+          <h3>Limites honestos</h3>
+          <p>A câmera lê a geometria das pontas dos dedos. Dedos escondidos pela palma, unhas muito longas, câmera de lado ou pouca luz podem confundir o reconhecimento. Em pestanas e mini-pestanas, o app deduz a corda mais grave coberta pelo dedo e prefere a forma mais comum. O ritmo não é detectado: a tablatura guarda a ordem dos acordes.</p>
+        </section>
+      </div>
+      <footer class="help-dialog__foot">
+        <span class="help-dialog__privacy"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg> Nada da câmera sai deste computador.</span>
+        <button type="button" class="btn btn--primary" id="help-done">Entendi</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="sr-only" id="a11y-live" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>
