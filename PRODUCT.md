@@ -18,6 +18,8 @@ Violonistas e guitarristas iniciantes ou intermediários que praticam em casa e 
 
 Transformar a câmera do computador em um leitor de acordes para instrumentos de seis cordas. O app acompanha a mão que forma o acorde contra um braço calibrado, identifica o acorde, mostra o diagrama e o nome e escreve cada mudança estável na tablatura de seis linhas. Sucesso é calibrar uma vez, ver o acorde mudar conforme a mão muda e sair com uma tablatura legível para copiar ou baixar.
 
+Projeto pessoal para fins de estudos e hobby musical, sem fins comerciais.
+
 ## Posicionamento
 
 Ferramenta de prática local e camera-first: sem captador, sem microfone e sem envio de imagem para a nuvem. Lê a geometria dos dedos no braço e escreve tablatura, ao contrário de detectores de acorde que dependem só do áudio.

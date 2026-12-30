@@ -182,23 +182,19 @@
         <div class="hud-chip hud-chip--mono" id="hud-demo-step" hidden>1 / 7</div>
 
         <div class="calibration-layer" id="calibration-layer" hidden>
-          <button type="button" class="calib-handle calib-handle--high calib-handle--left" data-point="nut_high" aria-label="Ponto da pestana na 1ª corda. Use as setas para ajustar.">
-            <span class="calib-handle__dot" aria-hidden="true"></span>
-            <span class="calib-handle__tag" aria-hidden="true">Pestana · 1ª</span>
+          <button type="button" class="calib-handle" data-corner="0" aria-label="Canto A. Arraste até um dos quatro cantos do braço; use as setas para ajustar.">
+            <span class="calib-handle__dot" aria-hidden="true">A</span>
           </button>
-          <button type="button" class="calib-handle calib-handle--low calib-handle--left" data-point="nut_low" aria-label="Ponto da pestana na 6ª corda. Use as setas para ajustar.">
-            <span class="calib-handle__dot" aria-hidden="true"></span>
-            <span class="calib-handle__tag" aria-hidden="true">Pestana · 6ª</span>
+          <button type="button" class="calib-handle" data-corner="1" aria-label="Canto B. Arraste até um dos quatro cantos do braço; use as setas para ajustar.">
+            <span class="calib-handle__dot" aria-hidden="true">B</span>
           </button>
-          <button type="button" class="calib-handle calib-handle--high calib-handle--right" data-point="twelfth_high" aria-label="Ponto da 12ª casa na 1ª corda. Use as setas para ajustar.">
-            <span class="calib-handle__dot" aria-hidden="true"></span>
-            <span class="calib-handle__tag" aria-hidden="true">12ª casa · 1ª</span>
+          <button type="button" class="calib-handle" data-corner="2" aria-label="Canto C. Arraste até um dos quatro cantos do braço; use as setas para ajustar.">
+            <span class="calib-handle__dot" aria-hidden="true">C</span>
           </button>
-          <button type="button" class="calib-handle calib-handle--low calib-handle--right" data-point="twelfth_low" aria-label="Ponto da 12ª casa na 6ª corda. Use as setas para ajustar.">
-            <span class="calib-handle__dot" aria-hidden="true"></span>
-            <span class="calib-handle__tag" aria-hidden="true">12ª casa · 6ª</span>
+          <button type="button" class="calib-handle" data-corner="3" aria-label="Canto D. Arraste até um dos quatro cantos do braço; use as setas para ajustar.">
+            <span class="calib-handle__dot" aria-hidden="true">D</span>
           </button>
-          <p class="calib-hint" id="calib-hint">Arraste os pontos até a <strong>pestana</strong> (à esquerda) e a <strong>12ª casa</strong> (à direita), nas cordas 6ª e 1ª.</p>
+          <p class="calib-hint" id="calib-hint"></p>
         </div>
       </div>
 
@@ -211,7 +207,19 @@
             <svg class="icon" aria-hidden="true"><use href="#i-x"/></svg><span>Cancelar</span>
           </button>
           <button type="button" class="btn btn--primary btn--sm" id="btn-confirm-calibration" hidden>
-            <svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Usar estes pontos</span>
+            <svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Reconhecer braço</span>
+          </button>
+          <button type="button" class="btn btn--ghost btn--sm" id="btn-back-corners" hidden>
+            <svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg><span>Voltar aos cantos</span>
+          </button>
+          <button type="button" class="btn btn--secondary btn--sm" id="btn-flip-nut" hidden>
+            <svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span>Inverter pestana ↔ 12ª</span>
+          </button>
+          <button type="button" class="btn btn--secondary btn--sm" id="btn-flip-strings" hidden>
+            <svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span>Inverter 6ª ↔ 1ª</span>
+          </button>
+          <button type="button" class="btn btn--primary btn--sm" id="btn-apply-calibration" hidden>
+            <svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Usar esta orientação</span>
           </button>
           <button type="button" class="btn btn--secondary btn--sm" id="btn-recalibrate" hidden>
             <svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span>Recalibrar</span>
@@ -338,7 +346,7 @@
         </section>
         <section>
           <h3>2. Calibre o braço</h3>
-          <p>Arraste os quatro pontos até as interseções das cordas 6ª e 1ª com a pestana e com o traste da 12ª casa. Os dois pontos da esquerda são a pestana; os da direita, a 12ª casa. Toque em <strong>Usar estes pontos</strong>.</p>
+          <p>Arraste os quatro pontos <strong>A, B, C e D</strong> até os quatro cantos do braço — as interseções das cordas 6ª e 1ª com a pestana e com o traste da 12ª casa — <strong>em qualquer ordem</strong>. Toque em <strong>Reconhecer braço</strong>: o app ordena os cantos e descobre a orientação sozinho. Na prévia, confira os rótulos <em>Pestana</em>, <em>12ª casa</em>, <em>6ª corda</em> e <em>1ª corda</em>; se algo estiver invertido, use <strong>Inverter pestana ↔ 12ª</strong> ou <strong>Inverter 6ª ↔ 1ª</strong>. Depois toque em <strong>Usar esta orientação</strong>.</p>
         </section>
         <section>
           <h3>3. Toque e segure</h3>

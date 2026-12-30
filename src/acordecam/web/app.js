@@ -9,7 +9,7 @@
   const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)');
   const STABILIZE_DELAY = 420;
   const TARGET_FRAME_MS = 90;
-  const MAX_FRAME_WAIT_MS = 4200;
+  const MAX_FRAME_WAIT_MS = 8000;
   const CAL_PREFIX = 'acordecam.calibration.v1:';
   const TUNING_KEY = 'acordecam.tuning.v1';
 
@@ -58,8 +58,10 @@
     twelfth_high: [0.87, 0.36],
   };
   const CALIBRATION_KEYS = ['nut_low', 'nut_high', 'twelfth_low', 'twelfth_high'];
-  const CALIBRATION_DEFAULT_HINT =
-    'Arraste os pontos até a <strong>pestana</strong> (à esquerda) e a <strong>12ª casa</strong> (à direita), nas cordas 6ª e 1ª.';
+  const CALIBRATION_CORNERS_HINT =
+    'Arraste os quatro pontos <strong>A–D</strong> até os cantos do braço — <strong>pestana</strong> e <strong>12ª casa</strong>, nas cordas 6ª e 1ª — <strong>em qualquer ordem</strong>.';
+  const CALIBRATION_REVIEW_HINT =
+    'O app reconheceu o braço. Confira os rótulos na prévia: <strong>Pestana</strong>, <strong>12ª casa</strong>, <strong>6ª corda</strong> e <strong>1ª corda</strong>. Se algo estiver trocado, use os botões <strong>Inverter</strong>.';
 
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
@@ -135,6 +137,7 @@
       'sense-status', 'sense-text', 'btn-undo', 'tab-demo-badge', 'btn-copy', 'btn-download', 'btn-clear',
       'tab-tuning', 'tab-count', 'tab-source', 'tab-sheet', 'tab-empty', 'tab-svg', 'tab-scroll-hint', 'toast', 'a11y-live',
       'mini-cam', 'mini-cam-chord', 'mini-cam-canvas', 'mini-cam-empty', 'mini-cam-toggle',
+      'btn-back-corners', 'btn-flip-nut', 'btn-flip-strings', 'btn-apply-calibration',
     ];
     for (const id of ids) dom[id.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase())] = document.getElementById(id);
     dom.video = dom.camera;
@@ -158,6 +161,11 @@
     currentCameraId: null,
     stream: null,
     calibration: null,
+    calibrationCorners: null,
+    calibrationStage: 'corners',
+    calibrationReview: null,
+    calibrationPreviewOverlay: null,
+    calibrationPreviewSeq: 0,
     previousLiveCalibration: null,
     calibratingFromLive: false,
     calibrationNeedsReconfigure: false,
@@ -342,6 +350,10 @@
     dom.btnRecalibrate.hidden = !isLive;
     dom.btnStopCamera.hidden = !isLive;
     dom.btnExitDemo.hidden = !isDemo;
+    dom.btnBackCorners.hidden = true;
+    dom.btnFlipNut.hidden = true;
+    dom.btnFlipStrings.hidden = true;
+    dom.btnApplyCalibration.hidden = true;
 
     const status = MODE_STATUS[mode] || MODE_STATUS.idle;
     dom.stageStatus.dataset.state = status[0];
@@ -494,14 +506,17 @@
   }
 
   function calibratingPanel() {
+    const inReview = state.calibrationStage === 'review';
     return {
       state: 'idle',
       chord: null,
       confidence: 0,
-      fullName: 'Calibrando o braço',
-      hint: 'Ajuste os quatro pontos na câmera e toque em “Usar estes pontos”.',
+      fullName: inReview ? 'Confira a orientação' : 'Calibrando o braço',
+      hint: inReview
+        ? 'Pestana, 12ª casa, 6ª e 1ª corda devem estar do lado certo. Inverta se precisar e toque em “Usar esta orientação”.'
+        : 'Arraste os quatro cantos (A–D) até o braço, em qualquer ordem, e toque em “Reconhecer braço”.',
       senseState: 'idle',
-      senseText: 'Calibração em andamento',
+      senseText: inReview ? 'Confirme a orientação do braço' : 'Calibração em andamento',
     };
   }
 
@@ -1154,50 +1169,6 @@
     ctx.restore();
   }
 
-  function drawCalibrationOverlay() {
-    const canvas = dom.overlay;
-    const ctx = overlayContext();
-    const width = canvas.width;
-    const height = canvas.height;
-    ctx.clearRect(0, 0, width, height);
-    if (!state.calibration) return;
-    const scale = Math.max(width, height) / 1280;
-    const pt = (key) => [state.calibration[key][0] * width, state.calibration[key][1] * height];
-    const nutLow = pt('nut_low');
-    const nutHigh = pt('nut_high');
-    const twelfthLow = pt('twelfth_low');
-    const twelfthHigh = pt('twelfth_high');
-
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.setLineDash([11 * scale, 9 * scale]);
-    ctx.lineWidth = 2.4 * scale;
-    ctx.strokeStyle = 'rgba(252, 246, 233, 0.82)';
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
-    ctx.shadowBlur = 4 * scale;
-    for (const [a, b] of [[nutLow, twelfthLow], [nutHigh, twelfthHigh]]) {
-      ctx.beginPath();
-      ctx.moveTo(a[0], a[1]);
-      ctx.lineTo(b[0], b[1]);
-      ctx.stroke();
-    }
-    ctx.setLineDash([]);
-    // Pestana
-    ctx.lineWidth = 4 * scale;
-    ctx.beginPath();
-    ctx.moveTo(nutLow[0], nutLow[1]);
-    ctx.lineTo(nutHigh[0], nutHigh[1]);
-    ctx.stroke();
-    // 12ª casa
-    ctx.strokeStyle = COLORS.yellow;
-    ctx.lineWidth = 3.4 * scale;
-    ctx.beginPath();
-    ctx.moveTo(twelfthLow[0], twelfthLow[1]);
-    ctx.lineTo(twelfthHigh[0], twelfthHigh[1]);
-    ctx.stroke();
-    ctx.restore();
-  }
-
   function drawLiveOverlay(result) {
     const canvas = dom.overlay;
     const ctx = overlayContext();
@@ -1715,53 +1686,386 @@
 
   // --------------------------------------------------------- calibration UI
 
+  function clonePoint(point) {
+    return [Number(point[0]), Number(point[1])];
+  }
+
+  function cornersFromCalibration(cal) {
+    return [clonePoint(cal.nut_high), clonePoint(cal.twelfth_high), clonePoint(cal.nut_low), clonePoint(cal.twelfth_low)];
+  }
+
+  function aspectFromVideo() {
+    return dom.video.videoWidth && dom.video.videoHeight ? dom.video.videoWidth / dom.video.videoHeight : 16 / 9;
+  }
+
+  function lerpPoint(a, b, t) {
+    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  }
+
+  function defaultCalibrationHint() {
+    return state.calibrationStage === 'review' ? CALIBRATION_REVIEW_HINT : CALIBRATION_CORNERS_HINT;
+  }
+
   function resetCalibHint(message) {
     if (message) {
       dom.calibHint.dataset.error = 'true';
       dom.calibHint.textContent = message;
     } else {
       dom.calibHint.dataset.error = 'false';
-      dom.calibHint.innerHTML = CALIBRATION_DEFAULT_HINT;
+      dom.calibHint.innerHTML = defaultCalibrationHint();
     }
   }
 
-  function positionHandles() {
-    if (!state.calibration) return;
+  function setReviewButtonsEnabled(enabled) {
+    dom.btnBackCorners.disabled = !enabled;
+    dom.btnFlipNut.disabled = !enabled;
+    dom.btnFlipStrings.disabled = !enabled;
+    dom.btnApplyCalibration.disabled = !enabled;
+  }
+
+  function updateCalibrationStageUI() {
+    const inCorners = state.calibrationStage !== 'review';
     dom.handles.forEach((handle) => {
-      const point = state.calibration[handle.dataset.point];
+      handle.hidden = !inCorners;
+    });
+    dom.btnCancelCalibration.hidden = !inCorners;
+    dom.btnConfirmCalibration.hidden = !inCorners;
+    dom.btnBackCorners.hidden = inCorners;
+    dom.btnFlipNut.hidden = inCorners;
+    dom.btnFlipStrings.hidden = inCorners;
+    dom.btnApplyCalibration.hidden = inCorners;
+    setReviewButtonsEnabled(true);
+    resetCalibHint();
+  }
+
+  function positionHandles() {
+    const corners = state.calibrationCorners || (state.calibration ? cornersFromCalibration(state.calibration) : null);
+    if (!corners) return;
+    dom.handles.forEach((handle) => {
+      const index = Number(handle.dataset.corner);
+      const point = corners[index];
       if (!point) return;
       handle.style.left = `${clamp(point[0], 0, 1) * 100}%`;
       handle.style.top = `${clamp(point[1], 0, 1) * 100}%`;
     });
   }
 
-  function setCalibrationPoint(key, x, y) {
-    if (!state.calibration) return;
-    state.calibration[key] = [round4(clamp(x, 0.015, 0.985)), round4(clamp(y, 0.015, 0.985))];
+  function sortCornersCyclic(corners) {
+    if (!Array.isArray(corners) || corners.length !== 4) throw new Error('São necessários quatro cantos.');
+    const aspect = aspectFromVideo();
+    const points = corners.map((point) => {
+      const x = Number(point[0]);
+      const y = Number(point[1]);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Error('Há um canto inválido. Recomece a calibração.');
+      return { x, y };
+    });
+    const cx = points.reduce((sum, point) => sum + point.x, 0) / 4;
+    const cy = points.reduce((sum, point) => sum + point.y, 0) / 4;
+    const sorted = points
+      .slice()
+      .sort((a, b) => Math.atan2(a.y - cy, (a.x - cx) * aspect) - Math.atan2(b.y - cy, (b.x - cx) * aspect));
+    const px = sorted.map((point) => [point.x * aspect, point.y]);
+    const signs = [];
+    let area2 = 0;
+    for (let i = 0; i < 4; i += 1) {
+      const a = px[i];
+      const b = px[(i + 1) % 4];
+      const c = px[(i + 2) % 4];
+      const cross = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+      if (Math.abs(cross) < 0.0004) {
+        throw new Error('Os cantos estão alinhados ou repetidos. Arraste cada ponto para um canto diferente do braço.');
+      }
+      signs.push(cross);
+      area2 += a[0] * b[1] - b[0] * a[1];
+    }
+    if (!(signs.every((value) => value > 0) || signs.every((value) => value < 0))) {
+      throw new Error('Um dos pontos ficou dentro do triângulo dos outros. Arraste os quatro para os cantos do braço.');
+    }
+    if (Math.abs(area2) / 2 < 0.018) {
+      throw new Error('Os pontos estão muito próximos. Enquadre melhor o braço e distribua os quatro cantos.');
+    }
+    return sorted.map((point) => [round4(point.x), round4(point.y)]);
+  }
+
+  function captureVideoSample() {
+    const vw = dom.video.videoWidth;
+    const vh = dom.video.videoHeight;
+    if (!vw || !vh || dom.video.readyState < 2) return null;
+    try {
+      const width = Math.min(480, vw);
+      const height = Math.max(2, Math.round((width * vh) / vw));
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(dom.video, 0, 0, width, height);
+      return { width, height, data: ctx.getImageData(0, 0, width, height).data };
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function sampleLuminance(frame, nx, ny) {
+    const x = clamp(nx, 0, 1) * (frame.width - 1);
+    const y = clamp(ny, 0, 1) * (frame.height - 1);
+    const x0 = Math.floor(x);
+    const y0 = Math.floor(y);
+    const x1 = Math.min(frame.width - 1, x0 + 1);
+    const y1 = Math.min(frame.height - 1, y0 + 1);
+    const fx = x - x0;
+    const fy = y - y0;
+    const at = (px, py) => {
+      const index = (py * frame.width + px) * 4;
+      return 0.299 * frame.data[index] + 0.587 * frame.data[index + 1] + 0.114 * frame.data[index + 2];
+    };
+    const top = at(x0, y0) * (1 - fx) + at(x1, y0) * fx;
+    const bottom = at(x0, y1) * (1 - fx) + at(x1, y1) * fx;
+    return top * (1 - fy) + bottom * fy;
+  }
+
+  // Mede o quanto as linhas de traste batem com o padrão de uma guitarra
+  // (trastes ficando mais juntos em direção à 12ª casa) para o candidato dado.
+  function fretPatternScore(frame, candidate) {
+    const samples = 141;
+    const uSamples = [0.12, 0.22, 0.32, 0.42, 0.52, 0.62, 0.72, 0.82, 0.9];
+    const profile = [];
+    for (let i = 0; i < samples; i += 1) {
+      const t = i / (samples - 1);
+      const left = lerpPoint(candidate.nut_low, candidate.twelfth_low, t);
+      const right = lerpPoint(candidate.nut_high, candidate.twelfth_high, t);
+      let sum = 0;
+      for (const u of uSamples) {
+        const point = lerpPoint(left, right, u);
+        sum += sampleLuminance(frame, point[0], point[1]);
+      }
+      profile.push(sum / uSamples.length);
+    }
+    const gradient = new Array(samples).fill(0);
+    let total = 0;
+    let count = 0;
+    for (let i = 1; i < samples - 1; i += 1) {
+      gradient[i] = Math.abs(profile[i + 1] - profile[i - 1]);
+      total += gradient[i];
+      count += 1;
+    }
+    const baseline = total / Math.max(1, count);
+    if (baseline < 0.5) return 0;
+    const at = (t) => {
+      const position = clamp(t, 0, 1) * (samples - 1);
+      const lo = Math.floor(position);
+      const hi = Math.min(samples - 1, lo + 1);
+      const frac = position - lo;
+      return gradient[lo] * (1 - frac) + gradient[hi] * frac;
+    };
+    let peaks = 0;
+    for (let fret = 2; fret <= 11; fret += 1) {
+      const t = 2 * (1 - Math.pow(2, -fret / 12));
+      // média em uma janela pequena em volta da posição esperada do traste
+      let sum = 0;
+      for (let k = -2; k <= 2; k += 1) sum += at(t + k * 0.005);
+      peaks += sum / 5;
+    }
+    const peakMean = peaks / 10;
+    return (peakMean - baseline) / baseline;
+  }
+
+  function buildCalibrationFromReview(review) {
+    const nutPoints = review.nutEnd === 'X' ? review.endX : review.endY;
+    const twelfthPoints = review.nutEnd === 'X' ? review.endY : review.endX;
+    const lowIndex = review.lowSide === 'A' ? 0 : 1;
+    const highIndex = review.lowSide === 'A' ? 1 : 0;
+    return {
+      nut_low: clonePoint(nutPoints[lowIndex]),
+      nut_high: clonePoint(nutPoints[highIndex]),
+      twelfth_low: clonePoint(twelfthPoints[lowIndex]),
+      twelfth_high: clonePoint(twelfthPoints[highIndex]),
+    };
+  }
+
+  function autoOrientFromCorners(corners) {
+    const p = sortCornersCyclic(corners);
+    const aspect = aspectFromVideo();
+    const pixel = (point) => [point[0] * aspect, point[1]];
+    const distance = (a, b) => Math.hypot((a[0] - b[0]) * aspect, a[1] - b[1]);
+    const e0 = distance(p[0], p[1]);
+    const e1 = distance(p[1], p[2]);
+    const e2 = distance(p[2], p[3]);
+    const e3 = distance(p[3], p[0]);
+    const endsAreE0E2 = e0 + e2 <= e1 + e3;
+    let endX;
+    let endY;
+    if (endsAreE0E2) {
+      endX = [clonePoint(p[0]), clonePoint(p[1])];
+      endY = [clonePoint(p[3]), clonePoint(p[2])];
+    } else {
+      endX = [clonePoint(p[1]), clonePoint(p[2])];
+      endY = [clonePoint(p[0]), clonePoint(p[3])];
+    }
+
+    const candidateX = { nut_low: endX[0], nut_high: endX[1], twelfth_low: endY[0], twelfth_high: endY[1] };
+    const candidateY = { nut_low: endY[0], nut_high: endY[1], twelfth_low: endX[0], twelfth_high: endX[1] };
+    const frame = captureVideoSample();
+    let nutEnd = null;
+    if (frame) {
+      const scoreX = fretPatternScore(frame, candidateX);
+      const scoreY = fretPatternScore(frame, candidateY);
+      const margin = Math.max(0.05, 0.06 * Math.max(Math.abs(scoreX), Math.abs(scoreY)));
+      if (scoreX - scoreY > margin) nutEnd = 'X';
+      else if (scoreY - scoreX > margin) nutEnd = 'Y';
+    }
+    if (!nutEnd) {
+      const centerX = pixel([(endX[0][0] + endX[1][0]) / 2, (endX[0][1] + endX[1][1]) / 2]);
+      const centerY = pixel([(endY[0][0] + endY[1][0]) / 2, (endY[0][1] + endY[1][1]) / 2]);
+      if (Math.abs(centerX[0] - centerY[0]) > 0.08) nutEnd = centerX[0] < centerY[0] ? 'X' : 'Y';
+      else nutEnd = centerX[1] < centerY[1] ? 'X' : 'Y';
+    }
+
+    const nutPoints = nutEnd === 'X' ? endX : endY;
+    const twelfthPoints = nutEnd === 'X' ? endY : endX;
+    const nutCenter = pixel([(nutPoints[0][0] + nutPoints[1][0]) / 2, (nutPoints[0][1] + nutPoints[1][1]) / 2]);
+    const twelfthCenter = pixel([(twelfthPoints[0][0] + twelfthPoints[1][0]) / 2, (twelfthPoints[0][1] + twelfthPoints[1][1]) / 2]);
+    const dir = [twelfthCenter[0] - nutCenter[0], twelfthCenter[1] - nutCenter[1]];
+    const perpendicular = [-dir[1], dir[0]];
+    const sideAMid = pixel([(endX[0][0] + endY[0][0]) / 2, (endX[0][1] + endY[0][1]) / 2]);
+    const sideBMid = pixel([(endX[1][0] + endY[1][0]) / 2, (endX[1][1] + endY[1][1]) / 2]);
+    const projection = (sideBMid[0] - sideAMid[0]) * perpendicular[0] + (sideBMid[1] - sideAMid[1]) * perpendicular[1];
+    const lowSide = projection > 0 ? 'B' : 'A';
+    const review = { endX, endY, nutEnd, lowSide };
+    review.calibration = buildCalibrationFromReview(review);
+    return review;
+  }
+
+  function drawCornerOverlay() {
+    const canvas = dom.overlay;
+    const ctx = overlayContext();
+    const width = canvas.width;
+    const height = canvas.height;
+    ctx.clearRect(0, 0, width, height);
+    if (!state.calibrationCorners || state.calibrationStage === 'review') return;
+    let sorted;
+    try {
+      sorted = sortCornersCyclic(state.calibrationCorners);
+    } catch (error) {
+      return;
+    }
+    const scale = Math.max(width, height) / 1280;
+    ctx.save();
+    ctx.beginPath();
+    sorted.forEach((point, index) => {
+      const x = point[0] * width;
+      const y = point[1] * height;
+      if (index === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(247, 183, 51, 0.08)';
+    ctx.fill();
+    ctx.setLineDash([10 * scale, 8 * scale]);
+    ctx.lineWidth = 2.4 * scale;
+    ctx.strokeStyle = 'rgba(252, 246, 233, 0.85)';
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+    ctx.shadowBlur = 4 * scale;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawOverlayBadge(ctx, text, x, y, background, foreground) {
+    const canvas = dom.overlay;
+    const fontSize = Math.max(16, Math.round(Math.max(canvas.width, canvas.height) / 56));
+    ctx.save();
+    ctx.font = `600 ${fontSize}px "DM Mono", ui-monospace, monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const textWidth = ctx.measureText(text).width;
+    const padX = Math.round(fontSize * 0.55);
+    const padY = Math.round(fontSize * 0.34);
+    const boxWidth = textWidth + padX * 2;
+    const boxHeight = fontSize + padY * 2;
+    const bx = clamp(x, boxWidth / 2 + 10, canvas.width - boxWidth / 2 - 10);
+    const by = clamp(y, boxHeight / 2 + 10, canvas.height - boxHeight / 2 - 10);
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetY = 3;
+    ctx.fillStyle = background;
+    ctx.beginPath();
+    const radius = Math.round(boxHeight * 0.26);
+    if (typeof ctx.roundRect === 'function') {
+      ctx.roundRect(bx - boxWidth / 2, by - boxHeight / 2, boxWidth, boxHeight, radius);
+    } else {
+      ctx.rect(bx - boxWidth / 2, by - boxHeight / 2, boxWidth, boxHeight);
+    }
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = COLORS.ink;
+    ctx.stroke();
+    ctx.fillStyle = foreground;
+    ctx.fillText(text, bx, by + 1);
+    ctx.restore();
+  }
+
+  function drawReviewOverlay() {
+    const canvas = dom.overlay;
+    const ctx = overlayContext();
+    const width = canvas.width;
+    const height = canvas.height;
+    ctx.clearRect(0, 0, width, height);
+    const overlay = state.calibrationPreviewOverlay;
+    if (!overlay || !state.calibration) return;
+    drawGrid(ctx, width, height, overlay, {
+      alpha: 1,
+      labels: true,
+      scale: Math.max(0.95, Math.max(width, height) / 1280),
+    });
+    const cal = state.calibration;
+    const toPx = (point) => [point[0] * width, point[1] * height];
+    const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const nutMid = toPx(mid(cal.nut_low, cal.nut_high));
+    const twelfthMid = toPx(mid(cal.twelfth_low, cal.twelfth_high));
+    const lowMid = toPx(mid(cal.nut_low, cal.twelfth_low));
+    const highMid = toPx(mid(cal.nut_high, cal.twelfth_high));
+    const center = [(nutMid[0] + twelfthMid[0]) / 2, (nutMid[1] + twelfthMid[1]) / 2];
+    const unit = (dx, dy) => {
+      const length = Math.hypot(dx, dy) || 1;
+      return [dx / length, dy / length];
+    };
+    const along = unit(twelfthMid[0] - nutMid[0], twelfthMid[1] - nutMid[1]);
+    const lowOut = unit(lowMid[0] - center[0], lowMid[1] - center[1]);
+    const highOut = unit(highMid[0] - center[0], highMid[1] - center[1]);
+    const offset = Math.max(46, Math.min(width, height) * 0.1);
+    drawOverlayBadge(ctx, 'PESTANA', nutMid[0] + along[0] * offset, nutMid[1] + along[1] * offset, COLORS.yellow, COLORS.ink);
+    drawOverlayBadge(ctx, '12ª CASA', twelfthMid[0] - along[0] * offset, twelfthMid[1] - along[1] * offset, COLORS.yellow, COLORS.ink);
+    drawOverlayBadge(ctx, '6ª CORDA', lowMid[0] + lowOut[0] * offset, lowMid[1] + lowOut[1] * offset, COLORS.pink, COLORS.ink);
+    drawOverlayBadge(ctx, '1ª CORDA', highMid[0] + highOut[0] * offset, highMid[1] + highOut[1] * offset, COLORS.pink, COLORS.ink);
+  }
+
+  function setCalibrationCorner(index, x, y) {
+    if (!state.calibrationCorners || state.calibrationStage !== 'corners') return;
+    state.calibrationCorners[index] = [round4(clamp(x, 0.015, 0.985)), round4(clamp(y, 0.015, 0.985))];
     resetCalibHint();
     positionHandles();
-    drawCalibrationOverlay();
+    drawCornerOverlay();
   }
 
   function initCalibrationHandles() {
     dom.handles.forEach((handle) => {
-      const key = handle.dataset.point;
+      const index = Number(handle.dataset.corner);
       handle.addEventListener('pointerdown', (event) => {
-        if (state.mode !== 'calibrating' || !state.calibration) return;
+        if (state.mode !== 'calibrating' || state.calibrationStage !== 'corners' || !state.calibrationCorners) return;
         event.preventDefault();
         handle.setPointerCapture(event.pointerId);
-        state.calibrationDrag = { key, handle, pointerId: event.pointerId };
+        state.calibrationDrag = { index, handle, pointerId: event.pointerId };
         handle.classList.add('is-dragging');
         handle.focus({ preventScroll: true });
       });
       handle.addEventListener('pointermove', (event) => {
         const drag = state.calibrationDrag;
         if (!drag || drag.handle !== handle || drag.pointerId !== event.pointerId) return;
-        const rect = dom.stage.getBoundingClientRect();
+        const rect = dom.calibrationLayer.getBoundingClientRect();
         if (!rect.width || !rect.height) return;
         const x = (event.clientX - rect.left) / rect.width;
         const y = (event.clientY - rect.top) / rect.height;
-        setCalibrationPoint(key, x, y);
+        setCalibrationCorner(index, x, y);
       });
       const endDrag = (event) => {
         const drag = state.calibrationDrag;
@@ -1781,7 +2085,7 @@
         if (state.calibrationDrag && state.calibrationDrag.handle === handle) state.calibrationDrag = null;
       });
       handle.addEventListener('keydown', (event) => {
-        if (state.mode !== 'calibrating' || !state.calibration) return;
+        if (state.mode !== 'calibrating' || state.calibrationStage !== 'corners' || !state.calibrationCorners) return;
         const step = event.shiftKey ? 0.02 : 0.005;
         let dx = 0;
         let dy = 0;
@@ -1791,8 +2095,8 @@
         else if (event.key === 'ArrowDown') dy = step;
         else return;
         event.preventDefault();
-        const [x, y] = state.calibration[key];
-        setCalibrationPoint(key, x + dx, y + dy);
+        const [x, y] = state.calibrationCorners[index];
+        setCalibrationCorner(index, x + dx, y + dy);
       });
     });
   }
@@ -1805,38 +2109,136 @@
     setTimeout(() => dom.stage.classList.remove('is-shaking'), 340);
     dom.btnConfirmCalibration.disabled = false;
     dom.btnCancelCalibration.disabled = false;
+    setReviewButtonsEnabled(true);
+  }
+
+  function setCalibratingReadout() {
+    if (state.calibrationStage === 'review') {
+      renderFingerReadoutMessage('Confira os rótulos na prévia: pestana, 12ª casa, 6ª e 1ª corda. Use “Inverter” se algo estiver trocado.');
+    } else {
+      renderFingerReadoutMessage('Arraste os quatro cantos A–D em qualquer ordem. Depois toque em “Reconhecer braço”.');
+    }
   }
 
   function enterCalibrating(fromLive) {
     state.calibratingFromLive = !!fromLive;
     state.calibrationNeedsReconfigure = false;
-    state.previousLiveCalibration = fromLive && state.calibration ? cloneCal(state.calibration) : null;
+    if (fromLive && state.calibration) state.previousLiveCalibration = cloneCal(state.calibration);
+    else if (!fromLive) state.previousLiveCalibration = null;
+    if (!state.calibration) state.calibration = cloneCal(DEFAULT_CALIBRATION);
+    state.calibrationCorners = cornersFromCalibration(state.calibration);
+    state.calibrationStage = 'corners';
+    state.calibrationReview = null;
+    state.calibrationPreviewOverlay = null;
+    state.calibrationPreviewSeq += 1;
     state.live.paused = true;
     state.live.inFlight = false;
     state.calibrationDrag = null;
-    resetCalibHint();
-    dom.btnConfirmCalibration.disabled = false;
-    dom.btnCancelCalibration.disabled = false;
     positionHandles();
     setMode('calibrating');
-    drawCalibrationOverlay();
-    renderFingerReadoutMessage('Dica: enquadre o braço de cima para baixo, com a pestana e a 12ª casa visíveis e bem iluminadas.');
+    updateCalibrationStageUI();
+    dom.btnConfirmCalibration.disabled = false;
+    dom.btnCancelCalibration.disabled = false;
+    drawCornerOverlay();
+    setCalibratingReadout();
     renderChordPanel(calibratingPanel());
     dom.btnConfirmCalibration.focus({ preventScroll: true });
   }
 
-  async function confirmCalibration() {
-    if (state.mode !== 'calibrating' || !state.calibration) return;
-    if (!validCalibrationShape(state.calibration)) {
-      showCalibError('Calibração inválida. Ajuste os quatro pontos e tente novamente.');
+  async function refreshOrientationPreview() {
+    const seq = ++state.calibrationPreviewSeq;
+    const calibration = cloneCal(state.calibration);
+    setReviewButtonsEnabled(false);
+    clearOverlay();
+    try {
+      const payload = await fetchJSON('/api/calibration/overlay', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ calibration, max_fret: 12 }),
+      });
+      if (seq !== state.calibrationPreviewSeq || state.mode !== 'calibrating' || state.calibrationStage !== 'review') return false;
+      state.calibrationPreviewOverlay = payload.overlay;
+      drawReviewOverlay();
+      return true;
+    } catch (error) {
+      if (seq !== state.calibrationPreviewSeq) return false;
+      throw error;
+    } finally {
+      if (seq === state.calibrationPreviewSeq && state.mode === 'calibrating' && state.calibrationStage === 'review') {
+        setReviewButtonsEnabled(true);
+      }
+    }
+  }
+
+  async function prepareCalibrationReview() {
+    if (state.mode !== 'calibrating' || state.calibrationStage !== 'corners') return;
+    let review;
+    try {
+      review = autoOrientFromCorners(state.calibrationCorners);
+    } catch (error) {
+      showCalibError(error.message || 'Não foi possível reconhecer o braço com esses quatro pontos.');
       return;
     }
+    state.calibrationReview = review;
+    state.calibration = review.calibration;
+    state.calibrationStage = 'review';
+    state.calibrationPreviewOverlay = null;
     dom.btnConfirmCalibration.disabled = true;
     dom.btnCancelCalibration.disabled = true;
-    showTransientLoading('Conferindo os pontos…');
+    updateCalibrationStageUI();
+    setCalibratingReadout();
+    renderChordPanel(calibratingPanel());
+    try {
+      await refreshOrientationPreview();
+    } catch (error) {
+      if (state.mode === 'calibrating' && state.calibrationStage === 'review') {
+        showCalibError('Não foi possível desenhar a prévia de orientação. Use “Voltar aos cantos” e tente novamente.');
+      }
+    }
+  }
+
+  async function flipCalibrationReview(kind) {
+    if (state.mode !== 'calibrating' || state.calibrationStage !== 'review' || !state.calibrationReview) return;
+    if (kind === 'nut') {
+      state.calibrationReview.nutEnd = state.calibrationReview.nutEnd === 'X' ? 'Y' : 'X';
+    } else {
+      state.calibrationReview.lowSide = state.calibrationReview.lowSide === 'A' ? 'B' : 'A';
+    }
+    state.calibration = buildCalibrationFromReview(state.calibrationReview);
+    resetCalibHint();
+    try {
+      await refreshOrientationPreview();
+    } catch (error) {
+      if (state.mode === 'calibrating' && state.calibrationStage === 'review') {
+        showCalibError('Não foi possível atualizar a prévia. Tente novamente.');
+      }
+    }
+  }
+
+  function backToCorners() {
+    if (state.mode !== 'calibrating' || state.calibrationStage !== 'review') return;
+    state.calibrationPreviewSeq += 1;
+    state.calibrationStage = 'corners';
+    state.calibrationReview = null;
+    state.calibrationPreviewOverlay = null;
+    updateCalibrationStageUI();
+    dom.btnConfirmCalibration.disabled = false;
+    dom.btnCancelCalibration.disabled = false;
+    positionHandles();
+    drawCornerOverlay();
+    setCalibratingReadout();
+    renderChordPanel(calibratingPanel());
+    dom.btnConfirmCalibration.focus({ preventScroll: true });
+  }
+
+  async function applyCalibration() {
+    if (state.mode !== 'calibrating' || state.calibrationStage !== 'review') return;
+    setReviewButtonsEnabled(false);
+    showTransientLoading('Aplicando a calibração…', 'Conferindo a orientação com o servidor local.');
     try {
       const overlay = await configureSocket(cloneCal(state.calibration), state.tuningId);
       hideTransientLoading();
+      if (state.mode !== 'calibrating') return;
       state.overlay = overlay;
       state.live.runId += 1;
       state.lastAddedEpoch = null;
@@ -1846,6 +2248,10 @@
       state.calibrationNeedsReconfigure = false;
       state.previousLiveCalibration = null;
       state.calibratingFromLive = false;
+      state.calibrationReview = null;
+      state.calibrationPreviewOverlay = null;
+      state.calibrationPreviewSeq += 1;
+      state.calibrationCorners = cornersFromCalibration(state.calibration);
       saveCalibration(state.calibration);
       state.sessionMode = 'camera';
       state.live.paused = false;
@@ -1854,29 +2260,42 @@
       renderChordPanel(initialLivePanel());
       renderFingerReadoutMessage('Braço calibrado. Toque um acorde e segure por um instante.');
       startLiveLoop();
-      announce('Braço calibrado. Leitura ao vivo iniciada.');
+      announce('Braço calibrado e orientação confirmada. Leitura ao vivo iniciada.');
       toast('Braço calibrado. Pode tocar.');
     } catch (error) {
       hideTransientLoading();
-      showCalibError(error && error.message ? error.message : 'Não foi possível usar estes pontos.');
+      showCalibError(error && error.message ? error.message : 'Não foi possível aplicar a calibração.');
     }
   }
 
-  async function cancelCalibration() {
+  function handleConfirmCalibrationClick() {
     if (state.mode !== 'calibrating') return;
+    if (state.calibrationStage === 'review') {
+      applyCalibration();
+      return;
+    }
+    prepareCalibrationReview();
+  }
+
+  async function cancelCalibration() {
+    if (state.mode !== 'calibrating' || state.calibrationStage !== 'corners') return;
     if (state.transientLoading) {
       hideTransientLoading();
       dom.btnConfirmCalibration.disabled = false;
       dom.btnCancelCalibration.disabled = false;
       return;
     }
+    state.calibrationPreviewSeq += 1;
+    state.calibrationReview = null;
+    state.calibrationPreviewOverlay = null;
     if (state.calibratingFromLive && state.previousLiveCalibration) {
       state.calibration = cloneCal(state.previousLiveCalibration);
+      state.calibrationCorners = cornersFromCalibration(state.calibration);
       state.previousLiveCalibration = null;
       state.calibratingFromLive = false;
       let reconfigured = false;
       if (state.calibrationNeedsReconfigure) {
-        showTransientLoading('Retomando a leitura…');
+        showTransientLoading('Retomando a leitura…', 'Reconectando à calibração anterior.');
         try {
           const overlay = await configureSocket(cloneCal(state.calibration), state.tuningId);
           state.overlay = overlay;
@@ -2254,6 +2673,7 @@
     const saved = loadSavedCalibration();
     if (saved) {
       state.calibration = cloneCal(saved);
+      state.calibrationCorners = cornersFromCalibration(state.calibration);
       positionHandles();
       const ok = await tryEnterLive();
       if (ok) return;
@@ -2263,6 +2683,7 @@
       }
     }
     state.calibration = cloneCal(DEFAULT_CALIBRATION);
+    state.calibrationCorners = cornersFromCalibration(state.calibration);
     state.previousLiveCalibration = null;
     enterCalibrating(false);
   }
@@ -2315,10 +2736,12 @@
       const saved = loadSavedCalibration();
       if (saved) {
         state.calibration = cloneCal(saved);
+        state.calibrationCorners = cornersFromCalibration(state.calibration);
         positionHandles();
         if (await tryEnterLive()) return;
       }
       state.calibration = cloneCal(DEFAULT_CALIBRATION);
+      state.calibrationCorners = cornersFromCalibration(state.calibration);
       state.lastAddedEpoch = null;
       enterCalibrating(false);
     } catch (error) {
@@ -2741,8 +3164,12 @@
       state.live.paused = true;
       enterCalibrating(true);
     });
-    dom.btnConfirmCalibration.addEventListener('click', () => confirmCalibration());
+    dom.btnConfirmCalibration.addEventListener('click', () => handleConfirmCalibrationClick());
     dom.btnCancelCalibration.addEventListener('click', () => cancelCalibration());
+    dom.btnBackCorners.addEventListener('click', () => backToCorners());
+    dom.btnFlipNut.addEventListener('click', () => flipCalibrationReview('nut'));
+    dom.btnFlipStrings.addEventListener('click', () => flipCalibrationReview('strings'));
+    dom.btnApplyCalibration.addEventListener('click', () => applyCalibration());
     dom.btnUndo.addEventListener('click', () => undoLastEvent());
     dom.btnClear.addEventListener('click', () => clearSessionByUser());
     dom.btnCopy.addEventListener('click', () => copyAscii());

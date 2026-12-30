@@ -2,6 +2,8 @@
 
 **Da câmera para a tablatura.** Aponte a webcam para o braço do violão ou da guitarra, forme um acorde e veja o nome, o diagrama e a tablatura aparecerem — tudo processado localmente no seu computador.
 
+> **Projeto de estudos e hobby musical.** O AcordeCam foi feito para aprender e praticar música e visão computacional, sem fins comerciais. Use como ferramenta de estudo e experimente à vontade; a precisão depende da câmera, da luz e da calibração.
+
 [![CI](https://github.com/juuh42dias/acordecam/actions/workflows/ci.yml/badge.svg)](https://github.com/juuh42dias/acordecam/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.10%E2%80%933.12-17130F)
 ![Licença](https://img.shields.io/badge/licen%C3%A7a-MIT-FF4F6E)
@@ -22,13 +24,20 @@ Ao abrir, o AcordeCam pede permissão para usar a câmera. Durante a leitura ao 
 
 ![AcordeCam ao vivo com o mini frame mostrando os pontos dos dedos e o acorde G](docs/screenshots/05-ao-vivo.webp)
 
-> Captura do estado ao vivo com imagem de câmera e respostas de reconhecimento simuladas para documentar a interface; o fluxo real usa a webcam e o MediaPipe no seu computador.
+> Essas capturas usam uma cena de câmera desenhada e respostas de reconhecimento simuladas para documentar a interface; o fluxo real usa a webcam e o MediaPipe no seu computador.
+
+### Calibração em qualquer ordem e orientação
+
+Os quatro pontos podem ir para os cantos do braço em qualquer ordem. Ao reconhecer, o app ordena os cantos, estima o sentido do braço pelo espaçamento dos trastes e mostra a prévia abaixo; se a pestana ou as cordas ficarem invertidas, os botões **Inverter** corrigem antes de aplicar.
+
+![Prévia de orientação do braço com os rótulos Pestana, 12ª casa, 6ª corda e 1ª corda](docs/screenshots/06-calibracao.webp)
 
 ## O que ele faz
 
 - **Pede a câmera ao abrir:** o app dispara o pedido de permissão assim que carrega, com uma tela de "Permita o uso da câmera" e a opção "Ver demonstração sem câmera" enquanto o aviso do navegador está aberto.
 - **Mini frame de rastreio:** durante a leitura ao vivo, um quadrinho flutuante e minimizável mostra a câmera, a grade do braço, o esqueleto da mão, os pontos numerados seguindo as pontas dos dedos e o acorde reconhecido.
-- **Lê a mão pela câmera:** calibra o braço com quatro pontos (pestana e 12ª casa, nas cordas 6ª e 1ª) e projeta as pontas dos dedos sobre cordas e casas.
+- **Calibração independente da ordem e da orientação:** os quatro cantos do braço podem ser marcados na ordem que quiser e o braço pode aparecer deitado, em pé, de cabeça para baixo ou espelhado. O app ordena os cantos, usa o espaçamento dos trastes para descobrir onde está a pestana e mostra uma prévia com os rótulos **Pestana**, **12ª casa**, **6ª corda** e **1ª corda**; se precisar, dois botões invertem os lados antes de confirmar.
+- **Lê a mão pela câmera:** depois de calibrado, projeta as pontas dos dedos sobre cordas e casas, seja qual for a rotação do braço na imagem, e usa a posição canônica para identificar o acorde.
 - **Reconhece 169 formas de acordes** (96 nomes): maiores, menores, sétima, menores com sétima, sétima maior, sexta, suspensos (2 e 4) e nona adicionada, em posições abertas e pestanas de Mi e Lá nas 12 primeiras casas.
 - **Mostra o acorde agora:** carimbo grande, nome por extenso em português, confiança, diagrama de cordas/trastes e leitura dos dedos detectados (dedo, corda e casa).
 - **Escreve a tablatura:** cada acorde estável vira uma coluna de seis linhas, com `x` para corda abafada e destaque na coluna mais recente. Dá para **copiar em ASCII**, **baixar `.txt`**, **desfazer** e **limpar**.
@@ -58,7 +67,7 @@ webcam ──► navegador (captura em JPEG, ~10 fps) ──► WebSocket local
                 painel do acorde + coluna na tablatura + exportação ASCII
 ```
 
-1. **Calibração:** os quatro cantos do braço (pestana e 12ª casa × 6ª e 1ª corda) definem uma homografia entre a imagem e o braço "retoificado". A 12ª casa é usada como régua porque cada casa seguinte encurta pela raiz décima segunda de dois; a posição de cada traste é `2 × (1 − 2^(−n/12))`.
+1. **Calibração:** os quatro cantos do braço (pestana e 12ª casa × 6ª e 1ª corda) definem uma homografia entre a imagem e o braço "retoificado". Os cantos são ordenados automaticamente; o par de lados mais longo indica o sentido do braço e o padrão de espaçamento dos trastes (mais largos perto da pestana, mais estreitos perto da 12ª casa) decide qual ponta é a pestana — a mesma matemática de `2 × (1 − 2^(−n/12))`. O resultado aparece numa prévia com rótulos e pode ser invertido antes de confirmar.
 2. **Dedos:** as pontas de indicador, médio, anelar e mínimo são convertidas em coordenadas `(u, t)` do braço. `u` indica a corda; `t` vira casa contínua por `−12 × log₂(1 − t/2)`. O polegar é ignorado.
 3. **Casamento:** cada forma é descrita por grupos de cordas, como um dedo em uma corda, uma pestana de indicador ou uma mini-pestana de 2 a 4 cordas. Uma programação dinâmica distribui as pontas detectadas entre os grupos e cobra por dedos não explicados, grupos sem dedo e dedos fora do dedo preferido. Formas com o mesmo nome (por exemplo, duas posições de Sol maior) competem entre si.
 4. **Confiança:** combina o ajuste absoluto dos pontos e a margem contra a segunda melhor forma e contra a hipótese de "nenhum acorde". O valor exibido é essa confiança geométrica, não uma probabilidade estatística calibrationada em usuários reais.
@@ -96,10 +105,11 @@ O navegador abre em <http://localhost:8765>. Opções: `--port 9000`, `--host 0.
 ## Como usar
 
 1. **Permita o uso da câmera.** O pedido aparece automaticamente ao abrir a página (o navegador mostra o próprio aviso de permissão). Se você ainda não quiser liberar, use **Ver demonstração sem câmera** na tela de permissão. Se a câmera for negada, ocupada ou não existir, o app explica o motivo e oferece tentar de novo ou abrir a demonstração.
-2. **Calibre o braço.** Arraste os quatro pontos até a pestana (pontos à esquerda) e a 12ª casa (pontos à direita), nas cordas 6ª e 1ª. Também dá para selecionar um ponto com `Tab` e ajustar com as setas (com `Shift`, o passo é maior). Toque em **Usar estes pontos**. A calibração fica salva no navegador por câmera; **Recalibrar** refaz o processo quando quiser.
-3. **Toque e segure.** Forme o acorde e mantenha a mão por cerca de meio segundo. O carimbo aparece, o diagrama é preenchido, os dedos detectados aparecem na parte de baixo do palco e a coluna entra na tablatura. O **mini frame "Câmera"** no canto inferior esquerdo acompanha a mão com pontos numerados sobre os dedos e mostra o acorde atual; use a seta no cabeçalho para minimizar ou reabrir.
-4. **Troque de acorde** movendo a mão para a próxima forma. Para registrar o **mesmo acorde outra vez**, tire a mão do braço por cerca de um segundo e forme-o novamente.
-5. **Exporte.** **Copiar ASCII** coloca o texto no clipboard; **Baixar .txt** salva `acordecam-tablatura.txt`. **Desfazer** remove o último acorde e **Limpar** esvazia a sessão. Mudar a afinação limpa a sessão e reinicia a leitura.
+2. **Calibre o braço, em qualquer ordem.** Arraste os quatro pontos **A, B, C e D** até os quatro cantos do braço (as interseções das cordas 6ª e 1ª com a pestana e com a 12ª casa). Não importa qual letra vai para qual canto, nem se o braço aparece deitado, em pé, invertido ou espelhado. Também dá para selecionar um ponto com `Tab` e ajustar com as setas (com `Shift`, o passo é maior).
+3. **Confira a orientação.** Toque em **Reconhecer braço**. O app ordena os cantos e mostra uma prévia com a grade e os rótulos **Pestana**, **12ª casa**, **6ª corda** e **1ª corda**. Se a pestana ou as cordas estiverem trocadas, use **Inverter pestana ↔ 12ª** ou **Inverter 6ª ↔ 1ª** (ou **Voltar aos cantos** para reposicionar). Quando estiver certo, toque em **Usar esta orientação**. A calibração fica salva no navegador por câmera; **Recalibrar** refaz o processo quando quiser.
+4. **Toque e segure.** Forme o acorde e mantenha a mão por cerca de meio segundo. O carimbo aparece, o diagrama é preenchido, os dedos detectados aparecem na parte de baixo do palco e a coluna entra na tablatura. O **mini frame "Câmera"** no canto inferior esquerdo acompanha a mão com pontos numerados sobre os dedos e mostra o acorde atual; use a seta no cabeçalho para minimizar ou reabrir.
+5. **Troque de acorde** movendo a mão para a próxima forma. Para registrar o **mesmo acorde outra vez**, tire a mão do braço por cerca de um segundo e forme-o novamente.
+6. **Exporte.** **Copiar ASCII** coloca o texto no clipboard; **Baixar .txt** salva `acordecam-tablatura.txt`. **Desfazer** remove o último acorde e **Limpar** esvazia a sessão. Mudar a afinação limpa a sessão e reinicia a leitura.
 
 ### Dicas para a câmera
 
@@ -231,7 +241,7 @@ acordecam/
 │   │   └── processor.py       # pipeline por quadro e seleção de mão
 │   ├── assets/models/         # hand_landmarker.task + licença Apache-2.0
 │   └── web/                   # index.html, styles.css, app.js, fontes, imagens
-├── tests/                     # 106 testes (pytest)
+├── tests/                     # 123 testes (pytest)
 ├── docs/screenshots/          # capturas do app em execução
 ├── PRODUCT.md                 # verdade de produto
 ├── DESIGN.md                  # sistema visual "cancioneiro risografado"
@@ -247,7 +257,7 @@ pip install --only-binary=:all: -e ".[dev]"
 python -m pytest
 ```
 
-A suíte tem **106 testes** cobrindo geometria da calibração, mapeamento de dedos, integridade do catálogo, autoverificação das 169 formas com observações sintéticas, cenários de ambiguidade, estabilização temporal, renderização ASCII, transposição, pipeline por quadro, API HTTP e WebSocket, além de um teste de fumaça que carrega o modelo real do MediaPipe. O CI roda em Python 3.10, 3.11 e 3.12 no Ubuntu.
+A suíte tem **123 testes** cobrindo geometria da calibração, mapeamento de dedos, integridade do catálogo, autoverificação das 169 formas com observações sintéticas, reconhecimento com o braço normal, vertical, de cabeça para baixo e espelhado, cenários de ambiguidade, estabilização temporal, renderização ASCII, transposição, pipeline por quadro, API HTTP e WebSocket, além de um teste de fumaça que carrega o modelo real do MediaPipe. O CI roda em Python 3.10, 3.11 e 3.12 no Ubuntu.
 
 ## Desenvolvimento
 
@@ -269,4 +279,4 @@ A suíte tem **106 testes** cobrindo geometria da calibração, mapeamento de de
 
 Código sob licença [MIT](LICENSE). O modelo Hand Landmarker do MediaPipe é Apache-2.0; as fontes Bricolage Grotesque, Public Sans e DM Mono são SIL Open Font License 1.1. Os textos completos e origens estão em [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) e nas pastas de licenças em `src/acordecam/`.
 
-Feito por [Juliana Dias](https://github.com/juuh42dias).
+Feito por [Juliana Dias](https://github.com/juuh42dias) como projeto de estudos e hobby musical.
