@@ -159,8 +159,9 @@
 
         <div class="stage__loading" id="stage-loading" hidden role="status">
           <span class="loader" aria-hidden="true"></span>
-          <p id="loading-text">Abrindo a câmera…</p>
-          <small>Se o navegador pedir permissão, escolha “Permitir”.</small>
+          <p id="loading-text">Permita o uso da câmera</p>
+          <small id="loading-subtext">Escolha “Permitir” no aviso do navegador. A imagem é processada só neste computador.</small>
+          <button type="button" class="btn btn--outline-light btn--sm stage__skip" id="btn-skip-camera" hidden>Ver demonstração sem câmera</button>
         </div>
 
         <div class="stage__error" id="stage-error" hidden role="alert">
@@ -333,7 +334,7 @@
       <div class="help-dialog__body">
         <section>
           <h3>1. Monte a cena</h3>
-          <p>Apoie ou prenda a câmera olhando o braço de cima para baixo. Deixe a pestana e a 12ª casa visíveis, com luz vindo de cima ou da frente. Evite contraluz e mangas cobrindo os dedos.</p>
+          <p>Ao abrir o AcordeCam, o navegador pergunta se pode usar a câmera; escolha <strong>Permitir</strong>. Apoie ou prenda a câmera olhando o braço de cima para baixo, com a pestana e a 12ª casa visíveis e luz vindo de cima ou da frente. Evite contraluz e mangas cobrindo os dedos.</p>
         </section>
         <section>
           <h3>2. Calibre o braço</h3>
@@ -341,7 +342,7 @@
         </section>
         <section>
           <h3>3. Toque e segure</h3>
-          <p>Forme o acorde e mantenha a posição por cerca de meio segundo. O nome aparece em <em>Acorde agora</em> e a coluna entra na tablatura. Para registrar o mesmo acorde outra vez, tire a mão do braço por cerca de um segundo e forme-o de novo.</p>
+          <p>Forme o acorde e mantenha a posição por cerca de meio segundo. O nome aparece em <em>Acorde agora</em> e a coluna entra na tablatura. O quadrinho <strong>Câmera</strong> no canto mostra os pontos dos dedos acompanhando a mão e pode ser minimizado. Para registrar o mesmo acorde outra vez, tire a mão do braço por cerca de um segundo e forme-o de novo.</p>
         </section>
         <section>
           <h3>O que ele reconhece</h3>
@@ -358,6 +359,21 @@
       </footer>
     </div>
   </dialog>
+
+  <aside class="mini-cam" id="mini-cam" hidden aria-label="Prévia da câmera com os pontos dos dedos">
+    <header class="mini-cam__head">
+      <span class="mini-cam__dot" aria-hidden="true"></span>
+      <span class="mini-cam__title">Câmera</span>
+      <span class="mini-cam__chord" id="mini-cam-chord" hidden></span>
+      <button type="button" class="mini-cam__toggle" id="mini-cam-toggle" aria-expanded="true" aria-label="Minimizar câmera" title="Minimizar câmera">
+        <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg>
+      </button>
+    </header>
+    <div class="mini-cam__body" id="mini-cam-body">
+      <canvas class="mini-cam__canvas" id="mini-cam-canvas" width="480" height="300" role="img" aria-label="Prévia da câmera; aguardando a primeira leitura."></canvas>
+      <p class="mini-cam__empty" id="mini-cam-empty">Aponte a mão para o braço</p>
+    </div>
+  </aside>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <div class="sr-only" id="a11y-live" aria-live="polite" aria-atomic="true"></div>

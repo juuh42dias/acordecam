@@ -16,8 +16,18 @@
   <img src="docs/screenshots/03-demo-completa.webp" width="560" alt="AcordeCam com a demonstração concluída e sete acordes na tablatura" />
 </p>
 
+### Câmera ao vivo com mini frame de rastreio
+
+Ao abrir, o AcordeCam pede permissão para usar a câmera. Durante a leitura ao vivo, um **pequeno frame flutuante** no canto inferior esquerdo mostra a imagem da câmera com a grade do braço, o esqueleto da mão e **pontos numerados acompanhando as pontas dos dedos**, além do acorde atual. Ele pode ser minimizado pelo botão no cabeçalho.
+
+![AcordeCam ao vivo com o mini frame mostrando os pontos dos dedos e o acorde G](docs/screenshots/05-ao-vivo.webp)
+
+> Captura do estado ao vivo com imagem de câmera e respostas de reconhecimento simuladas para documentar a interface; o fluxo real usa a webcam e o MediaPipe no seu computador.
+
 ## O que ele faz
 
+- **Pede a câmera ao abrir:** o app dispara o pedido de permissão assim que carrega, com uma tela de "Permita o uso da câmera" e a opção "Ver demonstração sem câmera" enquanto o aviso do navegador está aberto.
+- **Mini frame de rastreio:** durante a leitura ao vivo, um quadrinho flutuante e minimizável mostra a câmera, a grade do braço, o esqueleto da mão, os pontos numerados seguindo as pontas dos dedos e o acorde reconhecido.
 - **Lê a mão pela câmera:** calibra o braço com quatro pontos (pestana e 12ª casa, nas cordas 6ª e 1ª) e projeta as pontas dos dedos sobre cordas e casas.
 - **Reconhece 169 formas de acordes** (96 nomes): maiores, menores, sétima, menores com sétima, sétima maior, sexta, suspensos (2 e 4) e nona adicionada, em posições abertas e pestanas de Mi e Lá nas 12 primeiras casas.
 - **Mostra o acorde agora:** carimbo grande, nome por extenso em português, confiança, diagrama de cordas/trastes e leitura dos dedos detectados (dedo, corda e casa).
@@ -85,9 +95,9 @@ O navegador abre em <http://localhost:8765>. Opções: `--port 9000`, `--host 0.
 
 ## Como usar
 
-1. **Ligue a câmera** e permita o acesso quando o navegador pedir. Se a câmera for negada, ocupada ou não existir, o app explica o motivo e oferece tentar de novo ou abrir a demonstração.
+1. **Permita o uso da câmera.** O pedido aparece automaticamente ao abrir a página (o navegador mostra o próprio aviso de permissão). Se você ainda não quiser liberar, use **Ver demonstração sem câmera** na tela de permissão. Se a câmera for negada, ocupada ou não existir, o app explica o motivo e oferece tentar de novo ou abrir a demonstração.
 2. **Calibre o braço.** Arraste os quatro pontos até a pestana (pontos à esquerda) e a 12ª casa (pontos à direita), nas cordas 6ª e 1ª. Também dá para selecionar um ponto com `Tab` e ajustar com as setas (com `Shift`, o passo é maior). Toque em **Usar estes pontos**. A calibração fica salva no navegador por câmera; **Recalibrar** refaz o processo quando quiser.
-3. **Toque e segure.** Forme o acorde e mantenha a mão por cerca de meio segundo. O carimbo aparece, o diagrama é preenchido, os dedos detectados aparecem na parte de baixo do palco e a coluna entra na tablatura.
+3. **Toque e segure.** Forme o acorde e mantenha a mão por cerca de meio segundo. O carimbo aparece, o diagrama é preenchido, os dedos detectados aparecem na parte de baixo do palco e a coluna entra na tablatura. O **mini frame "Câmera"** no canto inferior esquerdo acompanha a mão com pontos numerados sobre os dedos e mostra o acorde atual; use a seta no cabeçalho para minimizar ou reabrir.
 4. **Troque de acorde** movendo a mão para a próxima forma. Para registrar o **mesmo acorde outra vez**, tire a mão do braço por cerca de um segundo e forme-o novamente.
 5. **Exporte.** **Copiar ASCII** coloca o texto no clipboard; **Baixar .txt** salva `acordecam-tablatura.txt`. **Desfazer** remove o último acorde e **Limpar** esvazia a sessão. Mudar a afinação limpa a sessão e reinicia a leitura.
 
@@ -97,6 +107,7 @@ O navegador abre em <http://localhost:8765>. Opções: `--port 9000`, `--host 0.
 - Prefira luz vinda de cima ou de frente; evite contraluz e sombras fortes dos dedos sobre as cordas.
 - Deixe as **pontas dos dedos visíveis**, sem mangas compridas. Unhas muito longas e câmera muito de lado atrapalham a projeção.
 - O app não espelha a imagem: o que aparece à esquerda na tela é o que está à esquerda no quadro da câmera. Os handles são arrastados sobre a própria prévia, então a calibração continua direta.
+- Use o **mini frame** para conferir se os pontos estão caindo sobre as cordas certas. Se os pontos aparecerem deslocados dos dedos, clique em **Recalibrar** com a mão fora do braço e ajuste os quatro cantos.
 - Se você usa **capotraste**, o reconhecimento continua lendo a forma dos dedos como se fosse a pestana; os nomes dos acordes ficarão relativos à afinação escolhida, não ao capotraste.
 
 ## Acordes e afinações

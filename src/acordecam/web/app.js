@@ -127,13 +127,14 @@
     const ids = [
       'tuning-select', 'camera-select', 'camera-select-wrap', 'help-open', 'help-dialog', 'help-close', 'help-done',
       'stage', 'camera', 'demo-canvas', 'overlay', 'stage-empty', 'btn-start-camera', 'btn-start-demo',
-      'stage-loading', 'loading-text', 'stage-error', 'error-title', 'error-message', 'btn-retry-camera',
+      'stage-loading', 'loading-text', 'loading-subtext', 'btn-skip-camera', 'stage-error', 'error-title', 'error-message', 'btn-retry-camera',
       'btn-error-demo', 'hud-live', 'hud-demo', 'hud-latency', 'hud-demo-step', 'calibration-layer', 'calib-hint',
       'finger-readout', 'btn-cancel-calibration', 'btn-confirm-calibration', 'btn-recalibrate', 'btn-stop-camera',
       'btn-exit-demo', 'stage-status', 'stage-status-text', 'chord-panel', 'conf-wrap', 'conf-value', 'conf-bar',
       'conf-bar-fill', 'chord-stamp', 'chord-ghost', 'chord-ink', 'chord-full', 'chord-hint', 'chord-diagram',
       'sense-status', 'sense-text', 'btn-undo', 'tab-demo-badge', 'btn-copy', 'btn-download', 'btn-clear',
       'tab-tuning', 'tab-count', 'tab-source', 'tab-sheet', 'tab-empty', 'tab-svg', 'tab-scroll-hint', 'toast', 'a11y-live',
+      'mini-cam', 'mini-cam-chord', 'mini-cam-canvas', 'mini-cam-empty', 'mini-cam-toggle',
     ];
     for (const id of ids) dom[id.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase())] = document.getElementById(id);
     dom.video = dom.camera;
@@ -173,6 +174,11 @@
       lastResult: null,
       captureCanvas: null,
       captureCtx: null,
+    },
+    miniCam: {
+      rafId: null,
+      lastDraw: 0,
+      collapsed: false,
     },
     demo: {
       runId: 0,
@@ -232,12 +238,21 @@
     }, 40);
   }
 
+  const LOADING_PERMISSION_SUB =
+    'Escolha “Permitir” no aviso do navegador. A imagem é processada só neste computador.';
+
   function setLoadingText(text) {
     if (dom.loadingText) dom.loadingText.textContent = text;
   }
 
-  function showTransientLoading(text) {
-    setLoadingText(text);
+  function setLoadingCopy(title, sub) {
+    if (dom.loadingText) dom.loadingText.textContent = title;
+    if (dom.loadingSubtext) dom.loadingSubtext.textContent = sub || '';
+  }
+
+  function showTransientLoading(text, sub = 'Aguarde um instante.') {
+    setLoadingCopy(text, sub);
+    if (dom.btnSkipCamera) dom.btnSkipCamera.hidden = true;
     dom.stageLoading.hidden = false;
     state.transientLoading = true;
   }
@@ -292,7 +307,7 @@
 
   const MODE_STATUS = {
     idle: ['idle', 'Câmera desligada'],
-    requesting: ['requesting', 'Abrindo câmera…'],
+    requesting: ['requesting', 'Solicitando câmera…'],
     calibrating: ['calibrating', 'Calibrando'],
     live: ['live', 'Ao vivo'],
     demo: ['demo', 'Demonstração'],
@@ -339,6 +354,14 @@
     dom.tuningSelect.disabled = isRequesting;
     dom.cameraSelect.disabled = isRequesting || isDemo;
 
+    if (dom.btnSkipCamera) dom.btnSkipCamera.hidden = true;
+    dom.miniCam.hidden = !isLive;
+    if (isLive) {
+      resetMiniCamUI();
+      startMiniCamLoop();
+    } else {
+      stopMiniCamLoop();
+    }
     if (!isLive) stopLiveLoop();
   }
 
@@ -988,8 +1011,8 @@
   }
 
   function drawGrid(ctx, width, height, overlay, options = {}) {
-    const { alpha = 1, labels = true } = options;
-    const scale = Math.max(width, height) / 1280;
+    const { alpha = 1, labels = true, scale: scaleOption } = options;
+    const scale = scaleOption || Math.max(width, height) / 1280;
     const toPx = (point) => [point[0] * width, point[1] * height];
 
     ctx.save();
@@ -1068,9 +1091,10 @@
     }
   }
 
-  function drawFingerMarker(ctx, width, height, xNorm, yNorm, finger, pop = 1) {
-    const scale = Math.max(width, height) / 1280;
-    const base = Math.max(15, Math.min(width, height) * 0.031);
+  function drawFingerMarker(ctx, width, height, xNorm, yNorm, finger, pop = 1, options = {}) {
+    const { scale: scaleOption, size = 1 } = options;
+    const scale = scaleOption || Math.max(width, height) / 1280;
+    const base = Math.max(15, Math.min(width, height) * 0.031) * size;
     const radius = base * Math.max(0.05, pop);
     const x = xNorm * width;
     const y = yNorm * height;
@@ -1101,9 +1125,9 @@
     ctx.restore();
   }
 
-  function drawHandSkeleton(ctx, width, height, landmarks) {
+  function drawHandSkeleton(ctx, width, height, landmarks, scaleOption) {
     if (!Array.isArray(landmarks) || landmarks.length < 21) return;
-    const scale = Math.max(width, height) / 1280;
+    const scale = scaleOption || Math.max(width, height) / 1280;
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -1187,6 +1211,116 @@
       result.fingers.forEach((finger) => {
         drawFingerMarker(ctx, width, height, finger.x, finger.y, finger.finger, 1);
       });
+    }
+  }
+
+  // --------------------------------------------------------- mini câmera
+
+  function updateMiniCamGeometry(vw, vh) {
+    const width = 480;
+    const height = Math.max(2, Math.round((width * vh) / vw / 2) * 2);
+    if (dom.miniCamCanvas.width !== width) dom.miniCamCanvas.width = width;
+    if (dom.miniCamCanvas.height !== height) dom.miniCamCanvas.height = height;
+  }
+
+  function resetMiniCamUI() {
+    dom.miniCamChord.hidden = true;
+    dom.miniCamChord.textContent = '';
+    dom.miniCamChord.dataset.provisional = 'false';
+    dom.miniCamEmpty.hidden = false;
+    dom.miniCamEmpty.textContent = 'Aponte a mão para o braço';
+    dom.miniCamCanvas.setAttribute('aria-label', 'Prévia da câmera; aguardando a primeira leitura.');
+  }
+
+  function updateMiniCamUI(result) {
+    const chord = result.stable || (result.raw && result.raw.confidence >= 0.35 ? result.raw : null);
+    if (chord && chord.name) {
+      dom.miniCamChord.hidden = false;
+      dom.miniCamChord.textContent = chord.name;
+      dom.miniCamChord.dataset.provisional = result.stable ? 'false' : 'true';
+    } else {
+      dom.miniCamChord.hidden = true;
+      dom.miniCamChord.textContent = '';
+      dom.miniCamChord.dataset.provisional = 'false';
+    }
+    const fingers = Array.isArray(result.fingers) ? result.fingers : [];
+    if (fingers.length) {
+      dom.miniCamEmpty.hidden = true;
+    } else if (result.hand) {
+      dom.miniCamEmpty.hidden = false;
+      dom.miniCamEmpty.textContent = 'Mão fora do braço';
+    } else {
+      dom.miniCamEmpty.hidden = false;
+      dom.miniCamEmpty.textContent = 'Aponte a mão para o braço';
+    }
+    dom.miniCamCanvas.setAttribute(
+      'aria-label',
+      fingers.length
+        ? `Prévia da câmera: ${fingers.length} ${fingers.length === 1 ? 'dedo detectado' : 'dedos detectados'} no braço${chord ? `; acorde ${chord.full_name || chord.name}` : ''}.`
+        : 'Prévia da câmera sem dedos dentro do braço calibrado.'
+    );
+  }
+
+  function drawMiniCam() {
+    const canvas = dom.miniCamCanvas;
+    const ctx = canvas.getContext('2d');
+    const width = canvas.width;
+    const height = canvas.height;
+    const result = state.live.lastResult;
+    ctx.fillStyle = '#14110e';
+    ctx.fillRect(0, 0, width, height);
+    if (dom.video.readyState >= 2 && dom.video.videoWidth) {
+      try {
+        ctx.drawImage(dom.video, 0, 0, width, height);
+      } catch (error) {
+        return;
+      }
+    }
+    if (!state.overlay) return;
+    drawGrid(ctx, width, height, state.overlay, { alpha: 0.9, labels: false, scale: 0.82 });
+    if (!result) return;
+    if (result.hand) drawHandSkeleton(ctx, width, height, result.hand.landmarks, 0.95);
+    if (Array.isArray(result.fingers)) {
+      result.fingers.forEach((finger) => {
+        drawFingerMarker(ctx, width, height, finger.x, finger.y, finger.finger, 1, { scale: 0.8, size: 1.45 });
+      });
+    }
+  }
+
+  function startMiniCamLoop() {
+    if (state.miniCam.rafId !== null || state.miniCam.collapsed) return;
+    if (state.mode !== 'live') return;
+    const step = (now) => {
+      state.miniCam.rafId = null;
+      if (state.mode !== 'live' || state.miniCam.collapsed) return;
+      if (now - state.miniCam.lastDraw >= 33) {
+        state.miniCam.lastDraw = now;
+        drawMiniCam();
+      }
+      state.miniCam.rafId = requestAnimationFrame(step);
+    };
+    drawMiniCam();
+    state.miniCam.rafId = requestAnimationFrame(step);
+  }
+
+  function stopMiniCamLoop() {
+    if (state.miniCam.rafId !== null) {
+      cancelAnimationFrame(state.miniCam.rafId);
+      state.miniCam.rafId = null;
+    }
+  }
+
+  function toggleMiniCam() {
+    const collapsed = dom.miniCam.classList.toggle('is-collapsed');
+    state.miniCam.collapsed = collapsed;
+    dom.miniCamToggle.setAttribute('aria-expanded', String(!collapsed));
+    const label = collapsed ? 'Expandir câmera' : 'Minimizar câmera';
+    dom.miniCamToggle.setAttribute('aria-label', label);
+    dom.miniCamToggle.title = label;
+    if (collapsed) {
+      stopMiniCamLoop();
+    } else {
+      startMiniCamLoop();
     }
   }
 
@@ -1506,7 +1640,6 @@
   }
 
   async function startDemo() {
-    if (state.mode === 'requesting') return;
     const previousMode = state.mode;
     stopDemo();
     stopLiveLoop();
@@ -1855,6 +1988,7 @@
     const cw = Math.max(2, Math.round(vw * scale));
     const ch = Math.max(2, Math.round(vh * scale));
     setOverlaySize(cw, ch);
+    updateMiniCamGeometry(vw, vh);
   }
 
   function cameraErrorMessage(error) {
@@ -2022,7 +2156,18 @@
       updateSessionChrome();
     }
     setMode('requesting');
-    setLoadingText('Abrindo a câmera…');
+    setLoadingCopy('Permita o uso da câmera', LOADING_PERMISSION_SUB);
+    dom.btnSkipCamera.hidden = false;
+    renderChordPanel({
+      state: 'idle',
+      chord: null,
+      confidence: 0,
+      fullName: 'Aguardando permissão',
+      hint: 'Permita o uso da câmera no aviso do navegador. A imagem não sai deste computador.',
+      senseState: 'idle',
+      senseText: 'Solicitando câmera…',
+    });
+    renderFingerReadoutMessage('Os dedos reconhecidos aparecem aqui quando a câmera abrir.');
 
     if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
       showCameraError(
@@ -2035,9 +2180,12 @@
     try {
       state.health = await fetchJSON('/api/health');
     } catch (error) {
-      showCameraError('Servidor local fora do ar', 'Não foi possível falar com o processamento local do AcordeCam. Verifique se o terminal ainda está rodando e tente novamente.');
+      if (state.mode === 'requesting') {
+        showCameraError('Servidor local fora do ar', 'Não foi possível falar com o processamento local do AcordeCam. Verifique se o terminal ainda está rodando e tente novamente.');
+      }
       return;
     }
+    if (state.mode !== 'requesting') return;
     if (!state.health.model_ready) {
       showCameraError(
         'Modelo de mãos indisponível',
@@ -2050,7 +2198,7 @@
     try {
       stream = await getCameraStream();
     } catch (error) {
-      showCameraError(cameraErrorTitle(error), cameraErrorMessage(error));
+      if (state.mode === 'requesting') showCameraError(cameraErrorTitle(error), cameraErrorMessage(error));
       return;
     }
     if (state.mode !== 'requesting') {
@@ -2061,14 +2209,24 @@
     state.stream = stream;
     dom.video.srcObject = stream;
     dom.video.hidden = false;
+    dom.btnSkipCamera.hidden = true;
+    setLoadingCopy('Câmera liberada', 'Preparando a prévia e o rastreamento dos dedos…');
     try {
       await waitForVideoReady(dom.video);
       await dom.video.play();
     } catch (error) {
+      if (state.mode !== 'requesting') {
+        stopStreamTracks(stream);
+        return;
+      }
       showCameraError('Não foi possível iniciar a câmera', 'O navegador abriu a câmera, mas o vídeo não começou a rodar. Feche outros apps que usam a câmera e tente novamente.');
       return;
     }
-    if (state.mode !== 'requesting') return;
+    if (state.mode !== 'requesting') {
+      stopStreamTracks(stream);
+      if (state.stream === stream) state.stream = null;
+      return;
+    }
 
     try {
       const track = stream.getVideoTracks()[0];
@@ -2083,7 +2241,13 @@
     try {
       await connectSocket();
     } catch (error) {
-      showCameraError('Servidor local fora do ar', 'A câmera abriu, mas não conseguimos conectar ao processamento local. Verifique se o terminal ainda está rodando e tente novamente.');
+      if (state.mode === 'requesting') {
+        showCameraError('Servidor local fora do ar', 'A câmera abriu, mas não conseguimos conectar ao processamento local. Verifique se o terminal ainda está rodando e tente novamente.');
+      }
+      return;
+    }
+    if (state.mode !== 'requesting') {
+      stopStreamTracks();
       return;
     }
 
@@ -2093,6 +2257,10 @@
       positionHandles();
       const ok = await tryEnterLive();
       if (ok) return;
+      if (state.mode !== 'requesting') {
+        stopStreamTracks();
+        return;
+      }
     }
     state.calibration = cloneCal(DEFAULT_CALIBRATION);
     state.previousLiveCalibration = null;
@@ -2133,7 +2301,7 @@
     // Troca de câmera durante a leitura: reabre e calibra de novo se necessário.
     try {
       setMode('requesting');
-      setLoadingText('Trocando de câmera…');
+      setLoadingCopy('Trocando de câmera…', 'Reabrindo a prévia e o rastreamento dos dedos.');
       const stream = await getCameraStream();
       state.stream = stream;
       dom.video.srcObject = stream;
@@ -2296,9 +2464,10 @@
 
   async function tryEnterLive() {
     if (!state.calibration) return false;
-    showTransientLoading('Conferindo os pontos…');
+    showTransientLoading('Conferindo os pontos…', 'Validando a calibração do braço.');
     try {
       const overlay = await configureSocket(cloneCal(state.calibration), state.tuningId);
+      if (state.mode !== 'requesting' && state.mode !== 'calibrating') return false;
       hideTransientLoading();
       state.overlay = overlay;
       state.live.runId += 1;
@@ -2318,7 +2487,7 @@
       startLiveLoop();
       return true;
     } catch (error) {
-      hideTransientLoading();
+      if (state.mode === 'requesting' || state.mode === 'calibrating') hideTransientLoading();
       return false;
     }
   }
@@ -2334,6 +2503,8 @@
     if (state.mode !== 'live') return;
     state.live.paused = false;
     state.live.inFlight = false;
+    state.live.lastResult = null;
+    resetMiniCamUI();
     state.live.intervalId = setInterval(tickLive, TARGET_FRAME_MS);
     tickLive();
   }
@@ -2420,6 +2591,7 @@
     state.live.lastResult = result;
     dom.hudLatency.textContent = `${Math.max(1, Math.round(Number(result.latency_ms) || 0))} ms`;
     drawLiveOverlay(result);
+    updateMiniCamUI(result);
 
     if (result.stable) {
       state.activeStable = result.stable;
@@ -2475,6 +2647,8 @@
         state.activeStable = null;
         state.animateTabId = null;
         state.sessionMode = 'camera';
+        state.live.lastResult = null;
+        resetMiniCamUI();
         dom.tabSheet.scrollTop = 0;
         renderTab();
         updateSessionChrome();
@@ -2553,6 +2727,10 @@
   function bindEvents() {
     dom.btnStartCamera.addEventListener('click', () => startCamera());
     dom.btnStartDemo.addEventListener('click', () => startDemo());
+    dom.btnSkipCamera.addEventListener('click', () => {
+      if (state.mode === 'requesting') startDemo();
+    });
+    dom.miniCamToggle.addEventListener('click', () => toggleMiniCam());
     dom.btnRetryCamera.addEventListener('click', () => startCamera());
     dom.btnErrorDemo.addEventListener('click', () => startDemo());
     dom.btnStopCamera.addEventListener('click', () => stopCamera());
@@ -2638,6 +2816,19 @@
         refreshCameraList();
       });
     }
+
+    // Pede o uso da câmera assim que a página abre; o navegador mostra o aviso de permissão.
+    setTimeout(() => {
+      if (state.mode !== 'idle') return;
+      if (!state.health || !state.health.model_ready) {
+        showCameraError(
+          'Leitura de mãos indisponível',
+          'O servidor local não carregou o leitor de mãos do MediaPipe. Reinstale as dependências ou verifique o arquivo hand_landmarker.task e reinicie o AcordeCam.'
+        );
+        return;
+      }
+      startCamera();
+    }, 240);
 
     if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === 'function') {
       document.fonts.ready.then(() => {

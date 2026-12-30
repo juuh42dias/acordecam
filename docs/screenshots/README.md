@@ -4,9 +4,10 @@ Todas as imagens desta pasta são capturas reais da interface servida por `pytho
 
 | Arquivo | Estado | Viewport |
 | --- | --- | --- |
-| `01-inicio.webp` | Tela inicial, câmera desligada | 1440 × 900 |
+| `01-inicio.webp` | Tela de permissão da câmera exibida ao abrir o app | 1440 × 900 |
 | `02-demo.webp` | Modo demonstração sintética em andamento (Am, 3 acordes) | 1440 × 900 |
 | `03-demo-completa.webp` | Demonstração concluída, 7 acordes em dois sistemas | 1440 × 900 |
 | `04-mobile-demo.webp` | Modo demonstração no celular, página inteira | 390 × 844 |
+| `05-ao-vivo.webp` | Estado ao vivo com mini frame de rastreio (imagem de câmera e respostas de reconhecimento simuladas para documentar a interface) | 1440 × 900 |
 
-O texto e a progressão da demonstração são sintéticos e rotulados na própria interface. Nenhuma imagem de mão ou de violão real é usada nas capturas.
+O texto e a progressão da demonstração são sintéticos e rotulados na própria interface. A captura `05-ao-vivo.webp` usa uma cena de câmera desenhada e respostas de reconhecimento injetadas no teste de interface; o fluxo real usa a webcam e o MediaPipe. Nenhuma foto de violão ou de mão real é usada nas capturas.
